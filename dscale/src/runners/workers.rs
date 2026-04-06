@@ -3,15 +3,15 @@ use std::sync::{Arc, Mutex};
 use crossbeam_channel::{Receiver, RecvError};
 
 use crate::{
-    ProcessHandle,
+    ProcessHandle, Rank,
     global::{
         configuration::setup_local_configuration,
         local_access::{self, setup_local_access},
     },
     random::Seed,
     runners::{
-        threads::Threads,
         task::{TaskId, TaskResult},
+        threads::Threads,
     },
     step::Step,
 };
@@ -85,12 +85,14 @@ impl Workers {
 
     fn wrap(
         task_id: TaskId,
-        proc_id: usize,
+        rank: Rank,
         proc: Arc<Mutex<dyn ProcessHandle + Send>>,
         work: Box<dyn FnOnce(&mut dyn ProcessHandle) + Send>,
     ) -> impl FnOnce() + Send {
         move || {
-            local_access::set_task(task_id, proc_id);
+            local_access::set_task_id(task_id);
+            local_access::set_rank(rank);
+            local_access::set_now(task_id.0);
             let mut guard = proc.lock().unwrap();
             work(&mut *guard);
             drop(guard);

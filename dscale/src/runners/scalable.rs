@@ -4,10 +4,9 @@ use crossbeam_channel::RecvError;
 
 use crate::{
     actors::Actors,
-    global::{self},
+    global::{self, clock},
     global_unique_id,
     jiffy::Jiffies,
-    now,
     runners::{
         RunStatus, SimulationRunner,
         progress::Bar,
@@ -60,7 +59,8 @@ impl ScalableRunner {
             self.started = true;
             for rank in 0..self.workers.num_procs() {
                 let step = Step::Start { rank };
-                let task_id: TaskId = (global::now(), global_unique_id());
+                // Simplify??
+                let task_id: TaskId = (Jiffies(0), global_unique_id());
                 self.workers.install_step(task_id, step);
                 self.busy[rank] = true;
                 self.on_execution.push(Reverse(task_id));
@@ -93,7 +93,7 @@ impl SimulationRunner for ScalableRunner {
 
     fn run_sub_budget(&mut self, sub_budget: Jiffies) -> RunStatus {
         self.ensure_started();
-        let deadline = std::cmp::min(now() + sub_budget, self.time_budget);
+        let deadline = std::cmp::min(clock::global_now() + sub_budget, self.time_budget);
         let status = self.coordinate(None, deadline);
         self.join_workers();
         status
@@ -119,8 +119,10 @@ impl ScalableRunner {
                     self.ingest(first);
                     steps += 1;
 
-                    if global::now() >= deadline {
-                        if global::now() >= self.time_budget {
+                    let global_now = clock::global_now();
+
+                    if global_now >= deadline {
+                        if global_now >= self.time_budget {
                             return RunStatus::BudgetExhausted { steps };
                         }
                         return RunStatus::Completed { steps };
@@ -185,7 +187,7 @@ impl ScalableRunner {
 
     fn try_move_window(&mut self) -> bool {
         if let Some(top) = self.on_execution.peek() {
-            if global::now() == top.0.0 {
+            if clock::global_now() == top.0.0 {
                 return false;
             } else {
                 // There is still some top task executing in window — move to this task
@@ -209,9 +211,10 @@ impl ScalableRunner {
 
     fn spawn_remain_within_window(&mut self) {
         while let Some(next_step_invocation_time) = self.actors.peek_next_step() {
-            if next_step_invocation_time - now() <= self.window_delta {
+            if next_step_invocation_time - clock::global_now() <= self.window_delta {
                 let next_step = self.actors.next_step();
-                self.schedule(next_step);
+                let task_id = (next_step_invocation_time, global_unique_id());
+                self.schedule(task_id, next_step);
             } else {
                 break;
             }
@@ -235,11 +238,9 @@ impl ScalableRunner {
     }
 
     /// Create a TaskId and either spawn immediately or defer if the target process is busy.
-    fn schedule(&mut self, step: Step) {
-        let task_id: TaskId = (global::now(), global_unique_id());
-        let rank = step.target_rank();
+    fn schedule(&mut self, task_id: TaskId, step: Step) {
         self.on_execution.push(Reverse(task_id));
-
+        let rank = step.target_rank();
         if self.busy[rank] {
             self.waiting[rank].push_back((task_id, step));
         } else {

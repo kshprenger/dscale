@@ -3,8 +3,8 @@ use std::cmp::Reverse;
 use crate::{
     actors::SimulationActor,
     event::Event,
+    global::clock,
     jiffy::Jiffies,
-    now,
     step::{Step, StepQueue, TimedStep},
 };
 
@@ -37,7 +37,7 @@ impl SimulationActor for TimerActor {
                 id,
                 fire_after,
             } => self.working_timers.push(Reverse(TimedStep {
-                invocation_time: now() + fire_after,
+                invocation_time: clock::global_now() + fire_after,
                 step: Step::TimerStep { rank, id },
             })),
             _ => unreachable!(),

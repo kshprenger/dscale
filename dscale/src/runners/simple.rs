@@ -3,10 +3,10 @@ use crate::{
     actors::Actors,
     global::{
         self,
+        clock::{self, global_now},
         configuration::setup_local_configuration,
         local_access::{self, setup_local_access},
     },
-    global_unique_id,
     jiffy::Jiffies,
     random::Seed,
     runners::{RunStatus, SimulationRunner, progress::Bar, task::TaskResult},
@@ -65,7 +65,7 @@ impl SimulationRunner for SimpleRunner {
         self.ensure_started();
 
         let mut steps = 0;
-        while global::now() < self.time_budget {
+        while clock::global_now() < self.time_budget {
             if self.actors.peek_next_step().is_none() {
                 return RunStatus::NoMoreEvents { steps };
             }
@@ -82,7 +82,7 @@ impl SimulationRunner for SimpleRunner {
 
         let mut steps = 0;
         while steps < k {
-            if global::now() >= self.time_budget {
+            if clock::global_now() >= self.time_budget {
                 return RunStatus::BudgetExhausted { steps };
             }
             if self.actors.peek_next_step().is_none() {
@@ -97,10 +97,10 @@ impl SimulationRunner for SimpleRunner {
     fn run_sub_budget(&mut self, sub_budget: Jiffies) -> RunStatus {
         self.ensure_started();
 
-        let deadline = global::now() + sub_budget;
+        let deadline = clock::global_now() + sub_budget;
         let mut steps = 0;
-        while global::now() < deadline {
-            if global::now() >= self.time_budget {
+        while clock::global_now() < deadline {
+            if clock::global_now() >= self.time_budget {
                 return RunStatus::BudgetExhausted { steps };
             }
             if self.actors.peek_next_step().is_none() {
@@ -123,10 +123,10 @@ impl SimpleRunner {
     }
 
     fn run_step(&mut self, step: Step) {
-        let task_id = (global::now(), global_unique_id());
+        local_access::set_now(global_now());
         match step {
             Step::Start { rank } => {
-                local_access::set_task(task_id, rank);
+                local_access::set_rank(rank);
                 self.procs[rank].on_start();
             }
             Step::NetworkStep {
@@ -134,15 +134,15 @@ impl SimpleRunner {
                 target,
                 message,
             } => {
-                local_access::set_task(task_id, target);
+                local_access::set_rank(target);
                 self.procs[target].on_message(source, message);
             }
             Step::TimerStep { rank, id } => {
-                local_access::set_task(task_id, rank);
+                local_access::set_rank(rank);
                 self.procs[rank].on_timer(id);
             }
         }
-        let mut events = local_access::take_events();
-        self.actors.submit(&mut events);
+        let mut produced_events = local_access::take_events();
+        self.actors.submit(&mut produced_events);
     }
 }

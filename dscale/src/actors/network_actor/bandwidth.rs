@@ -2,8 +2,8 @@ use std::collections::BinaryHeap;
 
 use crate::{
     actors::network_actor::LatencyQueue,
+    global::clock,
     jiffy::Jiffies,
-    now,
     step::{Step, StepQueue, TimedStep},
 };
 
@@ -105,8 +105,8 @@ impl BandwidthQueue {
         };
         let new_total = self.total_pased[target] + msg.0.virtual_size();
 
-        if new_total > now().0 * self.bandwidth {
-            message.invocation_time = Jiffies(new_total / self.bandwidth); // > now()
+        if new_total > clock::global_now().0 * self.bandwidth {
+            message.invocation_time = Jiffies(new_total / self.bandwidth); // > global_now()
         }
 
         self.merged_fifo_buffers.push(std::cmp::Reverse(message));

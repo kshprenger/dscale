@@ -9,7 +9,7 @@ use crate::destination::Destination;
 use crate::event::Event;
 use crate::random::{Randomizer, Seed};
 use crate::runners::task::{TaskId, TaskResult};
-use crate::{MessagePtr, global_unique_id, now};
+use crate::{MessagePtr, global_unique_id};
 
 use crate::{
     Message, Rank, actors::timer_actor::TimerId, debug_process, jiffy::Jiffies,
@@ -37,8 +37,9 @@ pub(crate) fn setup_local_access(seed: Seed, coordinator: Sender<TaskResult>) {
 
 #[derive(Default)]
 pub(crate) struct LocalAccess {
-    process_on_execution: Rank,
+    rank: Rank,
     current_task: TaskId,
+    now: Jiffies,
     random: Randomizer,
     scheduled_events: EventBatch,
     coordinator: Option<Sender<TaskResult>>,
@@ -47,7 +48,7 @@ pub(crate) struct LocalAccess {
 impl LocalAccess {
     fn broadcast_within_pool(&mut self, pool_name: &'static str, message: impl Message + 'static) {
         self.scheduled_events.push(Event::NetworkEvent {
-            source: self.process_on_execution,
+            source: self.rank,
             destination: Destination::BroadcastWithinPool(pool_name),
             message: MessagePtr(Arc::new(message)),
         });
@@ -55,7 +56,7 @@ impl LocalAccess {
 
     fn send_to(&mut self, rank: Rank, message: impl Message + 'static) {
         self.scheduled_events.push(Event::NetworkEvent {
-            source: self.process_on_execution,
+            source: self.rank,
             destination: Destination::Target(rank),
             message: MessagePtr(Arc::new(message)),
         });
@@ -74,16 +75,23 @@ impl LocalAccess {
     fn schedule_timer_after(&mut self, after: Jiffies) -> TimerId {
         let timer_id = global_unique_id();
         self.scheduled_events.push(Event::TimerEvent {
-            rank: self.process_on_execution,
+            rank: self.rank,
             id: timer_id,
             fire_after: after,
         });
         timer_id
     }
 
-    fn set_task(&mut self, task_id: TaskId, proc_id: Rank) {
-        self.process_on_execution = proc_id;
+    fn set_task_id(&mut self, task_id: TaskId) {
         self.current_task = task_id;
+    }
+
+    fn set_rank(&mut self, rank: Rank) {
+        self.rank = rank;
+    }
+
+    fn set_now(&mut self, now: Jiffies) {
+        self.now = now;
     }
 
     fn done(&mut self) {
@@ -93,7 +101,7 @@ impl LocalAccess {
             .expect("No coordinator")
             .send(TaskResult {
                 id: self.current_task,
-                rank: self.process_on_execution,
+                rank: self.rank,
                 events: mem::take(&mut self.scheduled_events),
             });
     }
@@ -103,12 +111,20 @@ impl LocalAccess {
     }
 
     fn rank(&self) -> Rank {
-        self.process_on_execution
+        self.rank
     }
 }
 
-pub(crate) fn set_task(task_id: TaskId, proc_id: Rank) {
-    with_local_access(|access| access.set_task(task_id, proc_id));
+pub(crate) fn set_task_id(task_id: TaskId) {
+    with_local_access(|access| access.set_task_id(task_id));
+}
+
+pub(crate) fn set_rank(rank: Rank) {
+    with_local_access(|access| access.set_rank(rank));
+}
+
+pub(crate) fn set_now(now: Jiffies) {
+    with_local_access(|access| access.set_now(now));
 }
 
 pub(crate) fn done() {
@@ -163,6 +179,11 @@ pub fn rank() -> Rank {
 /// Picks a random process rank from the named pool.
 pub fn choose_from_pool(pool_name: &str) -> Rank {
     with_local_access(|access| access.choose_from_pool(pool_name))
+}
+
+/// Returns current time.
+pub fn now() -> Jiffies {
+    with_local_access(|access| access.now)
 }
 
 pub(crate) fn reset() {

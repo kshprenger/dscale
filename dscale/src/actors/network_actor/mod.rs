@@ -14,8 +14,8 @@ use crate::Rank;
 use crate::actors::SimulationActor;
 use crate::destination::Destination;
 use crate::event::Event;
+use crate::global::clock;
 use crate::jiffy::Jiffies;
-use crate::now;
 use crate::random::Randomizer;
 use crate::random::Seed;
 use crate::step::Step;
@@ -40,7 +40,7 @@ impl NetworkActor {
         };
 
         debug!("Submitting steps P{source} -> P{targets:?}");
-        let base_time = now() + Jiffies(1);
+        let base_time = clock::global_now() + Jiffies(1);
         for &target in targets {
             let timed_step = TimedStep {
                 invocation_time: base_time,
