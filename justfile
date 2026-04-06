@@ -1,26 +1,28 @@
 [parallel]
 examples: bandwidth broadcast heavy_broadcast multidc_pingpong partial_steps partial_subbudget ring timers
 
+release := "cargo run --release --bin"
+
 bandwidth:
-    cargo run --release --bin bandwidth
+    {{ release }}  bandwidth
 
 broadcast:
-    cargo run --release --bin broadcast
+    {{ release }}  broadcast
 
 heavy_broadcast:
-    cargo run --release --bin heavy_broadcast
+    {{ release }} heavy_broadcast
 
 multidc_pingpong:
-    cargo run --release --bin multidc_pingpong
+    {{ release }} multidc_pingpong
 
 partial_steps:
-    cargo run --release --bin partial_steps
+    {{ release }} partial_steps
 
 partial_subbudget:
-    cargo run --release --bin partial_subbudget
+    {{ release }} partial_subbudget
 
 ring:
-    cargo run --release --bin ring
+    {{ release }} ring
 
 timers:
-    cargo run --release --bin timers
+    {{ release }} timers
