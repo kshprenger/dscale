@@ -46,7 +46,6 @@ impl ProcessHandle for LazyPingPong {
                 debug_process!("Received Ping from Process {}", from);
                 kv::modify::<usize>("pings_received", |count| *count += 1);
 
-                // Schedule a delayed response using a timer
                 let timer_id = schedule_timer_after(Jiffies(500));
                 debug_process!("Scheduling delayed pong response with timer {}", timer_id);
             }
