@@ -12,7 +12,7 @@ use crate::{
     },
     global,
     jiffy::Jiffies,
-    random::Distributions,
+    random::Distr,
     random::Seed,
     runners::{
         SimulationRunner, scalable::ScalableRunner, simple::SimpleRunner, threads::Threads,
@@ -96,18 +96,18 @@ impl SimulationBuilder {
     }
 
     /// Configures latency between processes within the same named pool.
-    pub fn within_pool_latency(mut self, pool: &str, distr: Distributions) -> Self {
+    pub fn within_pool_latency(mut self, pool: &str, distr: Distr) -> Self {
         self.apply_latency(pool, pool, distr);
         self
     }
 
     /// Configures latency between processes in two different pools (symmetric).
-    pub fn between_pool_latency(mut self, from: &str, to: &str, distr: Distributions) -> Self {
+    pub fn between_pool_latency(mut self, from: &str, to: &str, distr: Distr) -> Self {
         self.apply_latency(from, to, distr);
         self
     }
 
-    fn apply_latency(&mut self, from: &str, to: &str, distr: Distributions) {
+    fn apply_latency(&mut self, from: &str, to: &str, distr: Distr) {
         let from_vec: Vec<Rank> = self
             .pools
             .get(from)

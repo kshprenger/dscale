@@ -74,15 +74,15 @@ impl ProcessHandle for MyProcess {
 Use `SimulationBuilder` to configure the topology, network constraints, and start the simulation.
 
 ```rust
-use dscale::{SimulationBuilder, Jiffies, BandwidthConfig, Distributions};
+use dscale::{SimulationBuilder, Jiffies, BandwidthConfig, Distr};
 
 fn main() {
     let mut runner = SimulationBuilder::default()
         .add_pool::<MyClient>("Client", 1)
         .add_pool::<MyServer>("Server", 3)
-        .within_pool_latency("Client", Distributions::Uniform(Jiffies(1), Jiffies(5)))
-        .within_pool_latency("Server", Distributions::Uniform(Jiffies(1), Jiffies(5)))
-        .between_pool_latency("Client", "Server", Distributions::Normal {
+        .within_pool_latency("Client", Distr::Uniform(Jiffies(1), Jiffies(5)))
+        .within_pool_latency("Server", Distr::Uniform(Jiffies(1), Jiffies(5)))
+        .between_pool_latency("Client", "Server", Distr::Normal {
             mean: Jiffies(10),
             std_dev: Jiffies(2),
             low: Jiffies(5),
@@ -104,7 +104,7 @@ For large simulations, enable parallel execution to distribute process steps acr
 ```rust
 let mut runner = SimulationBuilder::default()
     .add_pool::<MyProcess>("Nodes", 1000)
-    .within_pool_latency("Nodes", Distributions::Uniform(Jiffies(1), Jiffies(10)))
+    .within_pool_latency("Nodes", Distr::Uniform(Jiffies(1), Jiffies(10)))
     .time_budget(Jiffies(1_000_000))
     .parallel(Threads::Specific(8)) // use 8 worker threads
     .build();
@@ -143,7 +143,7 @@ When is parallel mode efficient?
 
 - **`GLOBAL_POOL`**:
   - Implicit pool containing all processes. `broadcast` uses this pool.
-- **`Distributions`**:
+- **`Distr`**:
   - `Uniform(low, high)`: Uniform distribution over `[low, high]`.
   - `Bernoulli(p, value)`: With probability `p` the latency is `value`, otherwise 0.
   - `Normal { mean, std_dev, low, high }`: Truncated normal distribution clamped to `[low, high]`.

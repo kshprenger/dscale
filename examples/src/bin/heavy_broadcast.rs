@@ -11,8 +11,8 @@ fn main() {
         SimulationBuilder::default()
             .add_pool::<HeavyProcess>("heavy", num_procs)
             .vnic_bandwidth(BandwidthConfig::Unbounded)
-            .within_pool_latency("heavy", Distributions::Uniform(Jiffies(100), Jiffies(150)))
-            .time_budget(Jiffies(30_000))
+            .within_pool_latency("heavy", Distr::Uniform(Jiffies(100), Jiffies(150)))
+            .time_budget(Jiffies(10_000))
             .seed(42)
     };
 

@@ -8,12 +8,12 @@ fn main() {
         .add_pool::<PingProcess>("Pingers", 3)
         .add_pool::<PongProcess>("Pongers", 2)
         .vnic_bandwidth(BandwidthConfig::Unbounded)
-        .within_pool_latency("Pingers", Distributions::Uniform(Jiffies(0), Jiffies(10)))
-        .within_pool_latency("Pongers", Distributions::Uniform(Jiffies(0), Jiffies(10)))
+        .within_pool_latency("Pingers", Distr::Uniform(Jiffies(0), Jiffies(10)))
+        .within_pool_latency("Pongers", Distr::Uniform(Jiffies(0), Jiffies(10)))
         .between_pool_latency(
             "Pingers",
             "Pongers",
-            Distributions::Uniform(Jiffies(10), Jiffies(20)),
+            Distr::Uniform(Jiffies(10), Jiffies(20)),
         )
         .time_budget(Jiffies(100_000))
         .seed(5)

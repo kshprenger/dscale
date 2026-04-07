@@ -53,7 +53,7 @@ pub use actors::network_actor::BandwidthConfig;
 
 pub use topology::GLOBAL_POOL;
 
-pub use random::Distributions;
+pub use random::Distr;
 
 pub use actors::timer_actor::TimerId;
 pub use jiffy::Jiffies;

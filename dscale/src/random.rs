@@ -5,9 +5,9 @@ use crate::Jiffies;
 
 pub(crate) type Seed = u64;
 
-/// Probability distributions used to sample network latencies.
+/// Probability Distr used to sample network latencies.
 #[derive(Copy, Clone, Debug)]
-pub enum Distributions {
+pub enum Distr {
     /// Uniform distribution over `[low, high]`.
     Uniform(Jiffies, Jiffies),
     /// Bernoulli trial: with probability `p` the latency is the given value, otherwise 0.
@@ -23,7 +23,7 @@ pub enum Distributions {
     },
 }
 
-impl Distributions {
+impl Distr {
     pub(super) fn safe_window(&self) -> Jiffies {
         match self.clone() {
             Self::Uniform(a, _) => a,
@@ -53,17 +53,17 @@ impl Randomizer {
         }
     }
 
-    pub(crate) fn random_usize(&mut self, d: Distributions) -> usize {
+    pub(crate) fn random_usize(&mut self, d: Distr) -> usize {
         match d {
-            Distributions::Uniform(Jiffies(from), Jiffies(to)) => {
+            Distr::Uniform(Jiffies(from), Jiffies(to)) => {
                 let distr = Uniform::new_inclusive(from, to).expect("Invalid bounds");
                 self.rnd.sample(distr)
             }
-            Distributions::Bernoulli(p, Jiffies(val)) => {
+            Distr::Bernoulli(p, Jiffies(val)) => {
                 let distr = Bernoulli::new(p).expect("Invalid probability");
                 if self.rnd.sample(distr) { val } else { 0 }
             }
-            Distributions::Normal {
+            Distr::Normal {
                 mean: Jiffies(mean),
                 std_dev: Jiffies(std_dev),
                 low: Jiffies(low),
