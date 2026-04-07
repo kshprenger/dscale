@@ -5,7 +5,7 @@ use crate::Jiffies;
 
 pub(crate) type Seed = u64;
 
-/// Probability Distr used to sample network latencies.
+/// Probability Distributions used to sample network latencies.
 #[derive(Copy, Clone, Debug)]
 pub enum Distr {
     /// Uniform distribution over `[low, high]`.
