@@ -26,7 +26,6 @@ impl ProcessHandle for LazyPingPong {
     fn on_start(&mut self) {
         debug_process!("Starting timer demo process");
 
-        // Schedule a heartbeat timer to fire every 1000 jiffies
         let timer_id = schedule_timer_after(Jiffies(1000));
         self.heartbeat_timer = timer_id;
         debug_process!(
@@ -56,7 +55,6 @@ impl ProcessHandle for LazyPingPong {
                 debug_process!("Received DelayedPong from Process {}", from);
                 kv::modify::<usize>("pongs_received", |count| *count += 1);
 
-                // Send another ping if we haven't reached the limit
                 self.ping_count += 1;
                 if self.ping_count < 5 {
                     send_to(from, LazyPingPongMessage::Ping);
@@ -68,19 +66,16 @@ impl ProcessHandle for LazyPingPong {
     fn on_timer(&mut self, timer_id: TimerId) {
         debug_process!("Timer {} fired", timer_id);
 
-        // Check if this is the heartbeat timer
         let heartbeat_id = self.heartbeat_timer;
         if timer_id == heartbeat_id {
             debug_process!("Heartbeat timer fired");
             kv::modify::<usize>("heartbeats", |count| *count += 1);
 
-            // Reschedule the heartbeat timer for continuous operation
             let new_timer_id = schedule_timer_after(Jiffies(1000));
             self.heartbeat_timer = new_timer_id;
             return;
         }
 
-        // This must be a delayed response timer
         debug_process!("Delayed response timer fired - sending DelayedPong");
         if rank() == 1 {
             send_to(0, LazyPingPongMessage::DelayedPong);

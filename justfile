@@ -1,28 +1,28 @@
 [parallel]
 examples: bandwidth broadcast heavy_broadcast multidc_pingpong partial_steps partial_subbudget ring timers
 
-release := "cargo run --release --bin"
+run := if env("DEBUG", "off") == "on" { "cargo run --bin" } else { "cargo run --release --bin" }
 
 bandwidth:
-    {{ release }}  bandwidth
+    {{ run }}  bandwidth
 
 broadcast:
-    {{ release }}  broadcast
+    {{ run }}  broadcast
 
 heavy_broadcast:
-    {{ release }} heavy_broadcast
+    {{ run }} heavy_broadcast
 
 multidc_pingpong:
-    {{ release }} multidc_pingpong
+    {{ run }} multidc_pingpong
 
 partial_steps:
-    {{ release }} partial_steps
+    {{ run }} partial_steps
 
 partial_subbudget:
-    {{ release }} partial_subbudget
+    {{ run }} partial_subbudget
 
 ring:
-    {{ release }} ring
+    {{ run }} ring
 
 timers:
-    {{ release }} timers
+    {{ run }} timers

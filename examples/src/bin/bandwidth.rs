@@ -4,15 +4,12 @@ use dscale::{global::kv, *};
 use examples::bandwidth::{Receiver, Sender};
 
 fn main() {
-    println!("=== Bandwidth Example ===\n");
-
     let unbounded_count = run_unbounded();
     println!("Unbounded: messages received = {}\n", unbounded_count);
 
     let bounded_count = run_bounded();
     println!("Bounded: messages received = {}\n", bounded_count);
 
-    // Assert that bounded receives fewer messages due to bandwidth constraints
     assert!(
         bounded_count < unbounded_count,
         "Bounded ({}) should receive fewer messages than unbounded ({})",
@@ -30,7 +27,10 @@ fn run_unbounded() -> usize {
         .add_pool::<Receiver>("Receivers", 1)
         .vnic_bandwidth(BandwidthConfig::Unbounded)
         .within_pool_latency("Senders", Distributions::Uniform(Jiffies(10), Jiffies(10)))
-        .within_pool_latency("Receivers", Distributions::Uniform(Jiffies(10), Jiffies(10)))
+        .within_pool_latency(
+            "Receivers",
+            Distributions::Uniform(Jiffies(10), Jiffies(10)),
+        )
         .between_pool_latency(
             "Senders",
             "Receivers",
@@ -47,7 +47,7 @@ fn run_unbounded() -> usize {
     let sent = kv::get::<usize>("messages_sent");
     let received = kv::get::<usize>("messages_received");
     println!(
-        "  Elapsed: {:?}, sent: {}, received: {}",
+        "Elapsed: {:?}, sent: {}, received: {}",
         elapsed, sent, received
     );
 
@@ -61,10 +61,12 @@ fn run_bounded() -> usize {
     let mut sim = SimulationBuilder::default()
         .add_pool::<Sender>("Senders", 1)
         .add_pool::<Receiver>("Receivers", 1)
-        // Very low bandwidth: 1 byte per jiffy (messages will queue up)
         .vnic_bandwidth(BandwidthConfig::Bounded(1))
         .within_pool_latency("Senders", Distributions::Uniform(Jiffies(10), Jiffies(10)))
-        .within_pool_latency("Receivers", Distributions::Uniform(Jiffies(10), Jiffies(10)))
+        .within_pool_latency(
+            "Receivers",
+            Distributions::Uniform(Jiffies(10), Jiffies(10)),
+        )
         .between_pool_latency(
             "Senders",
             "Receivers",
@@ -82,7 +84,7 @@ fn run_bounded() -> usize {
     let sent = kv::get::<usize>("messages_sent");
     let received = kv::get::<usize>("messages_received");
     println!(
-        "  Elapsed: {:?}, sent: {}, received: {}",
+        "Elapsed: {:?}, sent: {}, received: {}",
         elapsed, sent, received
     );
 

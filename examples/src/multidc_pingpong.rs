@@ -1,8 +1,5 @@
 use dscale::{global::kv, *};
 
-// This demo shows 2 data centers: in first one there are pingers processes,
-// in the second one - pongers processes. Pingers send ping to a single random pong process and vice versa.
-
 #[derive(Clone, Eq, PartialEq, PartialOrd, Ord)]
 pub struct Ping;
 #[derive(Clone, Eq, PartialEq, PartialOrd, Ord)]
