@@ -125,76 +125,99 @@ When is parallel mode efficient?
 
 ### Simulation Control
 
-- **`SimulationBuilder`**: Configures the simulation environment.
-  - `default`: Creates simulation with no processes and default parameters.
-  - `seed`: Sets the random seed for deterministic execution.
-  - `time_budget`: Sets the maximum simulation duration.
-  - `add_pool`: Creates a named pool of processes. (All processes also join `GLOBAL_POOL`)
-  - `within_pool_latency(pool, distribution)`: Configures latency between processes within a pool.
-  - `between_pool_latency(pool_a, pool_b, distribution)`: Configures latency between two pools (symmetric). Every pool pair must have latency configured before calling `build`.
-  - `vnic_bandwidth`: Configures per-process network bandwidth limits for "virtual" NIC.
-    - `Bounded(usize)`: Limits bandwidth (bytes per jiffy).
-    - `Unbounded`: No bandwidth limits (default).
-  - `simple`: Selects single-threaded execution (default). Mutually exclusive with `parallel` — calling both panics.
-  - `parallel(threads)`: Selects parallel execution with the given number of worker threads. Mutually exclusive with `simple` — calling both panics.
-  - `build`: Finalizes configuration and returns a simulation runner.
+**`SimulationBuilder`** — Configures the simulation environment.
 
-- **`SimulationRunner`**:
-  - **`run_full_budget`**: Runs the simulation until the time budget is exhausted.
-  - **`run_steps`**: Runs the simulation until it performs the requested number of steps or the global budget is exhausted.
-  - **`run_sub_budget`**: Runs the simulation until the sub-budget starting from current timepoint or global budget are exhausted.
+| Method                                               | Description                                                                                                                                                         |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `default`                                            | Creates simulation with no processes and default parameters                                                                                                         |
+| `seed`                                               | Sets the random seed for deterministic execution                                                                                                                    |
+| `time_budget`                                        | Sets the maximum simulation duration                                                                                                                                |
+| `add_pool`                                           | Creates a named pool of processes (all processes also join `GLOBAL_POOL`)                                                                                           |
+| `within_pool_latency(pool, distribution)`            | Configures latency between processes within a pool                                                                                                                  |
+| `between_pool_latency(pool_a, pool_b, distribution)` | Configures latency between two pools (symmetric). Every pool pair must have latency configured before calling `build`                                               |
+| `vnic_bandwidth`                                     | Configures per-process network bandwidth limits for "virtual" NIC. `Bounded(usize)`: limits bandwidth (bytes per jiffy). `Unbounded`: no bandwidth limits (default) |
+| `simple`                                             | Selects single-threaded execution (default). Mutually exclusive with `parallel` — calling both panics                                                               |
+| `parallel(threads)`                                  | Selects parallel execution with the given number of worker threads. Mutually exclusive with `simple` — calling both panics                                          |
+| `build`                                              | Finalizes configuration and returns a simulation runner                                                                                                             |
+
+**`SimulationRunner`**
+
+| Method            | Description                                                                                             |
+| ----------------- | ------------------------------------------------------------------------------------------------------- |
+| `run_full_budget` | Runs the simulation until the time budget is exhausted                                                  |
+| `run_steps`       | Runs the simulation until it performs the requested number of steps or the global budget is exhausted   |
+| `run_sub_budget`  | Runs the simulation until the sub-budget starting from current timepoint or global budget are exhausted |
 
 ### Network Topology
 
-- **`GLOBAL_POOL`**:
-  - Implicit pool containing all processes. `broadcast` uses this pool.
-- **`Distr`**:
-  - `Uniform(low, high)`: Uniform distribution over `[low, high]`.
-  - `Bernoulli(p, value)`: With probability `p` the latency is `value`, otherwise 0.
-  - `Normal { mean, std_dev, low, high }`: Truncated normal distribution clamped to `[low, high]`.
+**`Constants`**
+
+| Constant      | Description                                                        |
+| ------------- | ------------------------------------------------------------------ |
+| `GLOBAL_POOL` | Implicit pool containing all processes. `broadcast` uses this pool |
+
+**`Distributions`**
+
+| Variant                               | Description                                              |
+| ------------------------------------- | -------------------------------------------------------- |
+| `Uniform(low, high)`                  | Uniform distribution over `[low, high]`                  |
+| `Bernoulli(p, value)`                 | With probability `p` the latency is `value`, otherwise 0 |
+| `Normal { mean, std_dev, low, high }` | Truncated normal distribution clamped to `[low, high]`   |
 
 ### Process Interaction (Context-Aware)
 
 These functions are available globally but must be called within the context of a running process step.
 
-- **`broadcast`**: Shortcut for `broadcast_within_pool(GLOBAL_POOL)`.
-- **`broadcast_within_pool`**: Sends a message to all processes within a named pool.
-- **`send_to`**: Sends a message to a specific process by rank.
-- **`send_random`**: Shortcut for `send_random_from_pool(GLOBAL_POOL)`.
-- **`send_random_from_pool`**: Sends a message to a random process within a named pool.
-- **`schedule_timer_after`**: Schedules a timer for the current process, returns a `TimerId`.
-- **`rank`**: Returns the rank of the currently executing process. (Ranks start at 0)
-- **`now`**: Returns the current simulation time.
-- **`list_pool`**: Returns a slice of all process ranks in a pool.
-- **`choose_from_pool`**: Picks a random process rank from a named pool.
-- **`global_unique_id`**: Generates a globally unique monotonic ID.
+| Function                | Description                                                            |
+| ----------------------- | ---------------------------------------------------------------------- |
+| `broadcast`             | Shortcut for `broadcast_within_pool(GLOBAL_POOL)`                      |
+| `broadcast_within_pool` | Sends a message to all processes within a named pool                   |
+| `send_to`               | Sends a message to a specific process by rank                          |
+| `send_random`           | Shortcut for `send_random_from_pool(GLOBAL_POOL)`                      |
+| `send_random_from_pool` | Sends a message to a random process within a named pool                |
+| `schedule_timer_after`  | Schedules a timer for the current process, returns a `TimerId`         |
+| `rank`                  | Returns the rank of the currently executing process (ranks start at 0) |
+| `now`                   | Returns the current simulation time                                    |
+| `list_pool`             | Returns a slice of all process ranks in a pool                         |
+| `choose_from_pool`      | Picks a random process rank from a named pool                          |
+| `global_unique_id`      | Generates a globally unique monotonic ID                               |
 
 ### Configuration (`dscale::global::configuration`)
 
-- **`seed`**: Returns the deterministic seed for the current process.
-- **`process_number`**: Returns total number of processes in the simulation.
+| Function         | Description                                            |
+| ---------------- | ------------------------------------------------------ |
+| `seed`           | Returns the deterministic seed for the current process |
+| `process_number` | Returns total number of processes in the simulation    |
 
 ### Key-Value Store (`dscale::global::kv`)
 
 Thread-safe store for passing shared state, metrics, or configuration between processes or back to the host.
 
-- **`set(key, value)`**: Stores a value under the given key.
-- **`get(key) -> T`**: Retrieves a clone of the value (panics if missing or wrong type).
-- **`modify(key, f)`**: Mutates the value in place.
+| Function          | Description                                                      |
+| ----------------- | ---------------------------------------------------------------- |
+| `set(key, value)` | Stores a value under the given key                               |
+| `get(key) -> T`   | Retrieves a clone of the value (panics if missing or wrong type) |
+| `modify(key, f)`  | Mutates the value in place                                       |
 
 ### Macros
 
-- **`debug_process!`**: Logs a debug message prefixed with the current simulation time and process rank. Available at the crate root (`use dscale::debug_process`).
+| Macro            | Description                                                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `debug_process!` | Logs a debug message prefixed with the current simulation time and process rank. Available at the crate root (`use dscale::debug_process`) |
 
 ### Helpers (`dscale::helpers`)
 
-- **`Combiner`**: Collects values until a threshold is reached, then yields them all at once. Useful for quorum-based logic.
+| Item       | Description                                                                                               |
+| ---------- | --------------------------------------------------------------------------------------------------------- |
+| `Combiner` | Collects values until a threshold is reached, then yields them all at once. Useful for quorum-based logic |
 
 ### Message Downcasting (`MessagePtr`)
 
-- **`try_as_type::<T>()`**: Attempts to downcast to `T`, returns `Option<&T>`.
-- **`as_type::<T>()`**: Downcasts to `T`, panics if the type does not match.
-- **`is::<T>()`**: Returns `true` if the message is of type `T`.
+| Method               | Description                                         |
+| -------------------- | --------------------------------------------------- |
+| `try_as_type::<T>()` | Attempts to downcast to `T`, returns `Option<&T>`   |
+| `as_type::<T>()`     | Downcasts to `T`, panics if the type does not match |
+| `is::<T>()`          | Returns `true` if the message is of type `T`        |
 
 ## Logging Configuration (`RUST_LOG`)
 
