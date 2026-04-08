@@ -34,6 +34,6 @@ fn main() {
         elapsed, pings, pongs,
     );
 
-    assert_eq!(pings, 9356);
-    assert_eq!(pongs, 9355);
+    assert_eq!(pings, 9981);
+    assert_eq!(pongs, 9980);
 }

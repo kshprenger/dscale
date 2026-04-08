@@ -1,4 +1,4 @@
-use crate::{MessagePtr, actors::timer_actor::TimerId};
+use crate::{MessagePtr, timer::TimerId};
 
 /// Unique identifier for a process within the simulation. Ranks are assigned
 /// sequentially starting from 0 in the order pools are added.

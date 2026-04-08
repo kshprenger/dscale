@@ -1,4 +1,4 @@
 mod combiner;
-mod debug;
+mod logger;
 
 pub use combiner::Combiner;

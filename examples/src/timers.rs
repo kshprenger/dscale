@@ -24,11 +24,11 @@ impl Default for LazyPingPong {
 
 impl ProcessHandle for LazyPingPong {
     fn on_start(&mut self) {
-        debug_process!("Starting timer demo process");
+        dscale_debug!("Starting timer demo process");
 
         let timer_id = schedule_timer_after(Jiffies(1000));
         self.heartbeat_timer = timer_id;
-        debug_process!(
+        dscale_debug!(
             "Scheduled heartbeat timer {} to fire in 1000 jiffies",
             timer_id
         );
@@ -43,15 +43,15 @@ impl ProcessHandle for LazyPingPong {
 
         match m {
             LazyPingPongMessage::Ping => {
-                debug_process!("Received Ping from Process {}", from);
+                dscale_debug!("Received Ping from Process {}", from);
                 kv::modify::<usize>("pings_received", |count| *count += 1);
 
                 let timer_id = schedule_timer_after(Jiffies(500));
-                debug_process!("Scheduling delayed pong response with timer {}", timer_id);
+                dscale_debug!("Scheduling delayed pong response with timer {}", timer_id);
             }
 
             LazyPingPongMessage::DelayedPong => {
-                debug_process!("Received DelayedPong from Process {}", from);
+                dscale_debug!("Received DelayedPong from Process {}", from);
                 kv::modify::<usize>("pongs_received", |count| *count += 1);
 
                 self.ping_count += 1;
@@ -63,11 +63,11 @@ impl ProcessHandle for LazyPingPong {
     }
 
     fn on_timer(&mut self, timer_id: TimerId) {
-        debug_process!("Timer {} fired", timer_id);
+        dscale_debug!("Timer {} fired", timer_id);
 
         let heartbeat_id = self.heartbeat_timer;
         if timer_id == heartbeat_id {
-            debug_process!("Heartbeat timer fired");
+            dscale_debug!("Heartbeat timer fired");
             kv::modify::<usize>("heartbeats", |count| *count += 1);
 
             let new_timer_id = schedule_timer_after(Jiffies(1000));
@@ -75,7 +75,7 @@ impl ProcessHandle for LazyPingPong {
             return;
         }
 
-        debug_process!("Delayed response timer fired - sending DelayedPong");
+        dscale_debug!("Delayed response timer fired - sending DelayedPong");
         if rank() == 1 {
             send_to(0, LazyPingPongMessage::DelayedPong);
         }

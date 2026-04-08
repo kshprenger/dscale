@@ -1,4 +1,3 @@
-pub(crate) mod clock;
 /// Per-process configuration (seed, total process count).
 pub mod configuration;
 /// Thread-safe key-value store shared across all processes.
@@ -7,10 +6,7 @@ pub(crate) mod local_access;
 mod shared_access;
 mod tso;
 
-pub(crate) use clock::fast_forward_clock;
-
 pub(crate) fn reset() {
-    clock::reset();
     tso::reset();
     shared_access::reset();
     local_access::reset();

@@ -1,0 +1,22 @@
+use dscale::{global::kv, *};
+use examples::ring::Ring;
+
+fn main() {
+    let mut sim = SimulationBuilder::default()
+        .add_pool::<Ring>("RingPool", 10)
+        .vnic_bandwidth(BandwidthConfig::Unbounded)
+        .within_pool_latency("RingPool", Distr::Uniform(Jiffies(1), Jiffies(1)))
+        .time_budget(Jiffies(1_000_000))
+        .simple()
+        .seed(42)
+        .build();
+
+    kv::set::<usize>("passes", 0);
+
+    let status = sim.run_steps(100);
+    assert_eq!(status.steps(), 100);
+    assert_eq!(status, RunStatus::Completed { steps: 100 });
+    // 100 steps = 10 on_start + 90 on_message
+    // Only rank 0's on_start calls pass_next, plus all 90 on_message calls = 91 passes
+    assert_eq!(kv::get::<usize>("passes"), 91);
+}

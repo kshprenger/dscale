@@ -1,29 +1,26 @@
+use std::cmp::Reverse;
+
 use crate::{
-    ProcessHandle,
-    actors::Actors,
+    Jiffies, ProcessHandle,
+    events::{Event, RankHandlerEvent, TimedEvent},
+
     global::{
-        self,
-        clock::{self, global_now},
         configuration::setup_local_configuration,
         local_access::{self, setup_local_access},
     },
-    jiffy::Jiffies,
+    network::Network,
     random::Seed,
-    runners::{RunStatus, SimulationRunner, progress::Bar, task::TaskResult},
-    step::Step,
+    runners::{RunStatus, SimulationRunner, common::RunnerCore, task::TaskResult},
 };
 
 pub(crate) struct SimpleRunner {
-    actors: Actors,
-    time_budget: Jiffies,
+    core: RunnerCore,
     procs: Vec<Box<dyn ProcessHandle>>,
-    progress_bar: Bar,
-    started: bool,
 }
 
 impl SimpleRunner {
     pub(crate) fn new(
-        actors: Actors,
+        network: Network,
         time_budget: Jiffies,
         procs: Vec<Box<dyn ProcessHandle>>,
         seed: Seed,
@@ -31,118 +28,109 @@ impl SimpleRunner {
         for id in 0..procs.len() {
             setup_local_configuration(id, seed);
         }
-        // Set up thread-local access on the main thread directly — no channel needed.
-        // We pass a dummy sender that is never used since we call take_events() instead of done().
         let (tx, _rx) = crossbeam_channel::unbounded::<TaskResult>();
         setup_local_access(seed, tx);
         Self {
-            actors,
-            time_budget,
-            progress_bar: Bar::new(time_budget),
+            core: RunnerCore::new(network, time_budget, procs.len()),
             procs,
-            started: false,
         }
+    }
+
+    pub(crate) fn seed_events(&mut self, events: Vec<Reverse<TimedEvent>>) {
+        self.core.seed_events(events);
     }
 
     fn ensure_started(&mut self) {
-        if !self.started {
-            self.started = true;
+        if self.core.mark_started() {
             for rank in 0..self.procs.len() {
-                self.run_step(Step::Start { rank });
+                self.core.event_queue.push(Reverse(TimedEvent {
+                    invocation_time: Jiffies(0),
+                    event: Event::Handler(RankHandlerEvent::Start { rank }),
+                }));
             }
         }
     }
-}
 
-impl Drop for SimpleRunner {
-    fn drop(&mut self) {
-        global::reset();
+    fn run_loop(&mut self, deadline: Jiffies, max_steps: Option<usize>) -> RunStatus {
+        self.ensure_started();
+        let mut steps = 0;
+        loop {
+            if let Some(k) = max_steps {
+                if steps >= k {
+                    return RunStatus::Completed { steps };
+                }
+            }
+            if self.core.clock.now() >= self.core.time_budget {
+                return RunStatus::BudgetExhausted { steps };
+            }
+            if self.core.clock.now() >= deadline {
+                return RunStatus::Completed { steps };
+            }
+            match self.core.event_queue.pop() {
+                None => return RunStatus::NoMoreEvents { steps },
+                Some(event) => {
+                    steps += self.step(event.0);
+                }
+            }
+        }
+    }
+
+    fn step(&mut self, timed_event: TimedEvent) -> usize {
+        self.core.advance_time(timed_event.invocation_time);
+        match timed_event.event {
+            Event::Fault(event) => {
+                self.core.handle_fault_event(event);
+                0 // Faults does not count in steps
+            }
+            Event::Handler(event) => {
+                if let Some(ready) = self
+                    .core
+                    .handle_rank_handler_event(timed_event.invocation_time, event)
+                {
+                    self.dispatch(ready);
+                    1
+                } else {
+                    0
+                }
+            }
+        }
+    }
+
+    fn dispatch(&mut self, event: RankHandlerEvent) {
+        local_access::prepare(event.target_rank(), self.core.clock.now());
+        match event {
+            RankHandlerEvent::Start { rank } => {
+                self.procs[rank].on_start();
+            }
+            RankHandlerEvent::Network {
+                source,
+                target,
+                message,
+                ..
+            } => {
+                self.procs[target].on_message(source, message);
+            }
+            RankHandlerEvent::Timer { rank, id } => {
+                self.procs[rank].on_timer(id);
+            }
+        }
+        self.core.resolve_events(local_access::take_events());
     }
 }
 
 impl SimulationRunner for SimpleRunner {
     fn run_full_budget(&mut self) -> RunStatus {
-        self.ensure_started();
-
-        let mut steps = 0;
-        while clock::global_now() < self.time_budget {
-            if self.actors.peek_next_step().is_none() {
-                return RunStatus::NoMoreEvents { steps };
-            }
-            self.run_next_step();
-            steps += 1;
-        }
-
-        self.progress_bar.finish();
-        RunStatus::BudgetExhausted { steps }
+        let status = self.run_loop(self.core.time_budget, None);
+        self.core.progress_bar.finish();
+        status
     }
 
     fn run_steps(&mut self, k: usize) -> RunStatus {
-        self.ensure_started();
-
-        let mut steps = 0;
-        while steps < k {
-            if clock::global_now() >= self.time_budget {
-                return RunStatus::BudgetExhausted { steps };
-            }
-            if self.actors.peek_next_step().is_none() {
-                return RunStatus::NoMoreEvents { steps };
-            }
-            self.run_next_step();
-            steps += 1;
-        }
-        RunStatus::Completed { steps }
+        self.run_loop(self.core.time_budget, Some(k))
     }
 
     fn run_sub_budget(&mut self, sub_budget: Jiffies) -> RunStatus {
-        self.ensure_started();
-
-        let deadline = clock::global_now() + sub_budget;
-        let mut steps = 0;
-        while clock::global_now() < deadline {
-            if clock::global_now() >= self.time_budget {
-                return RunStatus::BudgetExhausted { steps };
-            }
-            if self.actors.peek_next_step().is_none() {
-                return RunStatus::NoMoreEvents { steps };
-            }
-            self.run_next_step();
-            steps += 1;
-        }
-        RunStatus::Completed { steps }
-    }
-}
-
-impl SimpleRunner {
-    fn run_next_step(&mut self) {
-        let next_time = self.actors.peek_next_step().expect("checked by caller");
-        global::fast_forward_clock(next_time);
-        self.progress_bar.make_progress(next_time);
-        let step = self.actors.next_step();
-        self.run_step(step);
-    }
-
-    fn run_step(&mut self, step: Step) {
-        local_access::set_now(global_now());
-        match step {
-            Step::Start { rank } => {
-                local_access::set_rank(rank);
-                self.procs[rank].on_start();
-            }
-            Step::NetworkStep {
-                source,
-                target,
-                message,
-            } => {
-                local_access::set_rank(target);
-                self.procs[target].on_message(source, message);
-            }
-            Step::TimerStep { rank, id } => {
-                local_access::set_rank(rank);
-                self.procs[rank].on_timer(id);
-            }
-        }
-        let mut produced_events = local_access::take_events();
-        self.actors.submit(&mut produced_events);
+        let deadline = self.core.clock.now() + sub_budget;
+        self.run_loop(deadline, None)
     }
 }

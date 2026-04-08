@@ -1,3 +1,6 @@
+mod clock;
+mod common;
+mod fault;
 mod progress;
 pub(crate) mod scalable;
 pub(crate) mod simple;

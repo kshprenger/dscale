@@ -1,7 +1,8 @@
-[parallel]
-examples: bandwidth broadcast heavy_broadcast multidc_pingpong partial_steps partial_subbudget ring timers
+export FAULT := env("FAULT", "off")
+run := if env("RELEASE", "off") == "on" { "cargo run --release --bin" } else { "cargo run --bin" }
 
-run := if env("DEBUG", "off") == "on" { "cargo run --bin" } else { "cargo run --release --bin" }
+[parallel]
+examples: bandwidth broadcast heavy_broadcast multidc_pingpong partial_steps partial_subbudget ring steps_count timers fault_break_link fault_isolate
 
 bandwidth:
     {{ run }}  bandwidth
@@ -24,5 +25,14 @@ partial_subbudget:
 ring:
     {{ run }} ring
 
+steps_count:
+    {{ run }} steps_count
+
 timers:
     {{ run }} timers
+
+fault_break_link:
+    {{ run }} fault_break_link
+
+fault_isolate:
+    {{ run }} fault_isolate

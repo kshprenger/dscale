@@ -12,7 +12,6 @@ pub(crate) fn setup_shared_access(topology: Arc<Topology>) {
     let ptr = Box::into_raw(sa);
     let old = SHARED_ACCESS.swap(ptr, Ordering::Release);
     if !old.is_null() {
-        // Drop previous allocation
         unsafe {
             drop(Box::from_raw(old));
         }

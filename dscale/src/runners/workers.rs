@@ -4,6 +4,7 @@ use crossbeam_channel::{Receiver, RecvError};
 
 use crate::{
     ProcessHandle, Rank,
+    events::RankHandlerEvent,
     global::{
         configuration::setup_local_configuration,
         local_access::{self, setup_local_access},
@@ -13,7 +14,6 @@ use crate::{
         task::{TaskId, TaskResult},
         threads::Threads,
     },
-    step::Step,
 };
 
 pub(crate) struct Workers {
@@ -48,16 +48,10 @@ impl Workers {
         self.procs.len()
     }
 
-    pub(crate) fn spawn_step(&self, task_id: TaskId, step: Step) {
-        let (proc_id, work) = Self::step_into_work(step);
+    pub(crate) fn spawn_event(&self, task_id: TaskId, event: RankHandlerEvent) {
+        let (proc_id, work) = Self::event_into_work(event);
         let proc = self.procs[proc_id].clone();
         self.pool.spawn(Self::wrap(task_id, proc_id, proc, work));
-    }
-
-    pub(crate) fn install_step(&self, task_id: TaskId, step: Step) {
-        let (proc_id, work) = Self::step_into_work(step);
-        let proc = self.procs[proc_id].clone();
-        self.pool.install(Self::wrap(task_id, proc_id, proc, work));
     }
 
     pub(crate) fn try_next_result(&self) -> Option<TaskResult> {
@@ -68,18 +62,21 @@ impl Workers {
         self.rx.recv()
     }
 
-    fn step_into_work(step: Step) -> (usize, Box<dyn FnOnce(&mut dyn ProcessHandle) + Send>) {
-        match step {
-            Step::Start { rank } => (rank, Box::new(|proc| proc.on_start())),
-            Step::NetworkStep {
+    fn event_into_work(
+        event: RankHandlerEvent,
+    ) -> (usize, Box<dyn FnOnce(&mut dyn ProcessHandle) + Send>) {
+        match event {
+            RankHandlerEvent::Start { rank } => (rank, Box::new(|proc| proc.on_start())),
+            RankHandlerEvent::Network {
                 source,
                 target,
                 message,
+                ..
             } => (
                 target,
                 Box::new(move |proc| proc.on_message(source, message)),
             ),
-            Step::TimerStep { rank, id } => (rank, Box::new(move |proc| proc.on_timer(id))),
+            RankHandlerEvent::Timer { rank, id } => (rank, Box::new(move |proc| proc.on_timer(id))),
         }
     }
 
@@ -90,9 +87,7 @@ impl Workers {
         work: Box<dyn FnOnce(&mut dyn ProcessHandle) + Send>,
     ) -> impl FnOnce() + Send {
         move || {
-            local_access::set_task_id(task_id);
-            local_access::set_rank(rank);
-            local_access::set_now(task_id.0);
+            local_access::prepare_task(task_id, rank);
             let mut guard = proc.lock().unwrap();
             work(&mut *guard);
             drop(guard);

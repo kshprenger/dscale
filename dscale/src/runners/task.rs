@@ -1,6 +1,6 @@
 use std::{cmp::Reverse, collections::BinaryHeap};
 
-use crate::{Jiffies, global::local_access::EventBatch};
+use crate::{Jiffies, global::local_access::InjestableEventBatch};
 
 pub(crate) type TaskId = (Jiffies, usize);
 
@@ -10,5 +10,5 @@ pub(super) type TaskIndex = BinaryHeap<Reverse<TaskId>>;
 pub(crate) struct TaskResult {
     pub(crate) id: TaskId,
     pub(crate) rank: usize,
-    pub(crate) events: EventBatch,
+    pub(crate) events: InjestableEventBatch,
 }

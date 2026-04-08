@@ -13,7 +13,7 @@ pub(crate) struct Bar {
 
 impl Bar {
     pub(crate) fn new(total: Jiffies) -> Self {
-        let bar = if log_enabled!(log::Level::Info) {
+        let bar = if log_enabled!(log::Level::Info) && !log_enabled!(log::Level::Debug) {
             let bar = ProgressBar::new(total.0 as u64);
             bar.set_style(
                 ProgressStyle::default_bar()

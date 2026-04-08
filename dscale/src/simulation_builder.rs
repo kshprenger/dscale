@@ -3,15 +3,14 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+use std::cmp::Reverse;
+
 use crate::{
     ProcessHandle, Rank,
-    actors::{
-        Actors,
-        network_actor::{BandwidthConfig, NetworkActor},
-        timer_actor::TimerActor,
-    },
+    events::{Event, FaultEvents, TimedEvent},
     global,
     jiffy::Jiffies,
+    network::{BandwidthConfig, Network},
     random::Distr,
     random::Seed,
     runners::{
@@ -42,6 +41,7 @@ pub struct SimulationBuilder {
     bandwidth: BandwidthConfig,
     flavor: Option<SimulationFlavor>,
     safe_parallel_window: Jiffies,
+    fault_events: Vec<Reverse<TimedEvent>>,
 }
 
 impl Default for SimulationBuilder {
@@ -57,6 +57,7 @@ impl Default for SimulationBuilder {
             bandwidth: BandwidthConfig::default(),
             flavor: None,
             safe_parallel_window: Jiffies(usize::MAX),
+            fault_events: Vec::new(),
         }
     }
 }
@@ -190,6 +191,29 @@ impl SimulationBuilder {
         self
     }
 
+    /// Breaks the link between two ranks from `start` until `end`.
+    pub fn break_link(mut self, start: Jiffies, end: Jiffies, rank1: Rank, rank2: Rank) -> Self {
+        debug_assert!(start <= end, "break end should be greater than start");
+        self.push_fault(start, FaultEvents::BreakLink { rank1, rank2 });
+        self.push_fault(end, FaultEvents::RestoreLink { rank1, rank2 });
+        self
+    }
+
+    /// Isolates a rank (breaks all its links) from `start` until `end`.
+    pub fn isolate(mut self, start: Jiffies, end: Jiffies, rank: Rank) -> Self {
+        debug_assert!(start <= end, "isolation end should be greater than start");
+        self.push_fault(start, FaultEvents::Isolate { rank });
+        self.push_fault(end, FaultEvents::FinishIsolation { rank });
+        self
+    }
+
+    fn push_fault(&mut self, at: Jiffies, event: FaultEvents) {
+        self.fault_events.push(Reverse(TimedEvent {
+            invocation_time: at,
+            event: Event::Fault(event),
+        }));
+    }
+
     /// Finalizes configuration and builds the simulation runner.
     pub fn build(mut self) -> Box<dyn SimulationRunner> {
         init_logger();
@@ -226,12 +250,7 @@ impl SimulationBuilder {
         }
 
         let topology = Topology::new_arc(pool_listing.clone(), self.latency_topology);
-        let network_actor = NetworkActor::new(self.seed, self.bandwidth, topology.clone());
-        let timers_actor = TimerActor::default();
-        let actors = Actors {
-            network: network_actor,
-            timers: timers_actor,
-        };
+        let network = Network::new(self.seed, self.bandwidth, topology.clone());
 
         global::configuration::setup_global_configuration(n);
         global::setup_shared_access(topology);
@@ -243,12 +262,9 @@ impl SimulationBuilder {
                     .into_iter()
                     .map(|opt| opt.expect("Uninitialized process slot") as Box<dyn ProcessHandle>)
                     .collect();
-                Box::new(SimpleRunner::new(
-                    actors,
-                    self.time_budget,
-                    procs,
-                    self.seed,
-                ))
+                let mut runner = SimpleRunner::new(network, self.time_budget, procs, self.seed);
+                runner.seed_events(self.fault_events);
+                Box::new(runner)
             }
             SimulationFlavor::Parallel(cores) => {
                 let procs: Vec<Arc<Mutex<dyn ProcessHandle + Send>>> = self
@@ -260,12 +276,14 @@ impl SimulationBuilder {
                     })
                     .collect();
                 let workers = Workers::new(procs, cores, self.seed);
-                Box::new(ScalableRunner::new(
-                    actors,
+                let mut runner = ScalableRunner::new(
+                    network,
                     self.time_budget,
                     workers,
                     self.safe_parallel_window,
-                ))
+                );
+                runner.seed_events(self.fault_events);
+                Box::new(runner)
             }
         }
     }

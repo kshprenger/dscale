@@ -31,7 +31,7 @@ impl Topology {
         self.latency_topology[from][to].expect("No distr found")
     }
 
-    pub(crate) fn list_pool(&self, pool_name: &str) -> &[usize] {
+    pub(crate) fn list_pool(&self, pool_name: &str) -> &[Rank] {
         self.pool_listing.get(pool_name).expect("Invalid pool name")
     }
 }

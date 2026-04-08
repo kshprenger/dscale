@@ -11,22 +11,22 @@
 //! 3. Configure the simulation with [`SimulationBuilder`].
 //! 4. Call `run_X()` on the result of [`SimulationBuilder::build`].
 
-mod actors;
 mod alloc;
 mod destination;
-mod event;
+mod events;
 /// Global simulation state: clock, configuration, key-value store, and process interaction functions.
 pub mod global;
 /// Helper utilities for simulation processes.
 pub mod helpers;
 mod jiffy;
 mod message;
+mod network;
 mod process_handle;
 mod random;
 mod runners;
 mod simulation_builder;
 mod simulation_flavor;
-mod step;
+mod timer;
 mod topology;
 
 pub use message::Message;
@@ -49,14 +49,14 @@ pub use global::send_random;
 pub use global::send_random_from_pool;
 pub use global::send_to;
 
-pub use actors::network_actor::BandwidthConfig;
+pub use network::BandwidthConfig;
 
 pub use topology::GLOBAL_POOL;
 
 pub use random::Distr;
 
-pub use actors::timer_actor::TimerId;
 pub use jiffy::Jiffies;
 pub use runners::RunStatus;
 pub use runners::SimulationRunner;
 pub use runners::threads::Threads;
+pub use timer::TimerId;

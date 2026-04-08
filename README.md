@@ -45,7 +45,7 @@ Implement `ProcessHandle` to define how your process reacts to initialization, m
 
 ```rust
 use dscale::{ProcessHandle, Rank, MessagePtr, TimerId, Jiffies};
-use dscale::{broadcast, send_to, schedule_timer_after, rank, debug_process};
+use dscale::{broadcast, send_to, schedule_timer_after, rank, dscale_debug};
 use dscale::global::configuration;
 
 #[derive(Default)]
@@ -53,13 +53,13 @@ struct MyProcess;
 
 impl ProcessHandle for MyProcess {
     fn on_start(&mut self) {
-        debug_process!("Starting process {} of {}", rank(), configuration::process_number());
+        dscale_debug!("Starting process {} of {}", rank(), configuration::process_number());
         schedule_timer_after(Jiffies(100));
     }
 
     fn on_message(&mut self, from: Rank, message: MessagePtr) {
         if let Some(msg) = message.try_as_type::<MyMessage>() {
-            debug_process!("Received message from {}: {}", from, msg.data);
+            dscale_debug!("Received message from {}: {}", from, msg.data);
         }
     }
 
@@ -121,6 +121,39 @@ When is parallel mode efficient?
 > [!CAUTION]
 > You can safely run only one simulation in parallel (simple or parallel), because of thread local state. Simulation lifetime is bounded to runner instance. Once it drops you can run another simulation.
 
+#### Fault Injection
+
+DScale supports injecting network faults into simulations. Faults are scheduled as timed events — you specify when a fault starts and when it ends.
+
+> [!IMPORTANT]
+> Fault injection requires building with the `FAULT` environment variable set to `on`:
+>
+> ```shell
+> FAULT=on cargo run --bin my_example
+> ```
+>
+> Without `FAULT=on`, all fault-related events will not do anything.
+
+```rust
+let mut runner = SimulationBuilder::default()
+    .add_pool::<MyProcess>("Nodes", 5)
+    .within_pool_latency("Nodes", Distr::Uniform(Jiffies(1), Jiffies(5)))
+    .time_budget(Jiffies(1_000_000))
+    // Break the link between rank 0 and rank 1 from time 100 to 500
+    .break_link(Jiffies(100), Jiffies(500), 0, 1)
+    // Isolate rank 2 (all links broken) from time 200 to 800
+    .isolate(Jiffies(200), Jiffies(800), 2)
+    .simple()
+    .build();
+
+runner.run_full_budget();
+```
+
+| Method                                 | Description                                                        |
+| -------------------------------------- | ------------------------------------------------------------------ |
+| `break_link(start, end, rank1, rank2)` | Breaks the link between two ranks for the given time interval      |
+| `isolate(start, end, rank)`            | Isolates a rank (breaks all its links) for the given time interval |
+
 ## Public API
 
 ### Simulation Control
@@ -138,6 +171,8 @@ When is parallel mode efficient?
 | `vnic_bandwidth`                                     | Configures per-process network bandwidth limits for "virtual" NIC. `Bounded(usize)`: limits bandwidth (bytes per jiffy). `Unbounded`: no bandwidth limits (default) |
 | `simple`                                             | Selects single-threaded execution (default). Mutually exclusive with `parallel` — calling both panics                                                               |
 | `parallel(threads)`                                  | Selects parallel execution with the given number of worker threads. Mutually exclusive with `simple` — calling both panics                                          |
+| `break_link(start, end, rank1, rank2)`               | Breaks the link between two ranks for the given time interval. Requires `FAULT=on`                                                                                  |
+| `isolate(start, end, rank)`                          | Isolates a rank (breaks all its links) for the given time interval. Requires `FAULT=on`                                                                             |
 | `build`                                              | Finalizes configuration and returns a simulation runner                                                                                                             |
 
 **`SimulationRunner`**
@@ -201,9 +236,15 @@ Thread-safe store for passing shared state, metrics, or configuration between pr
 
 ### Macros
 
-| Macro            | Description                                                                                                                                |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `debug_process!` | Logs a debug message prefixed with the current simulation time and process rank. Available at the crate root (`use dscale::debug_process`) |
+All logging macros prefix output with the current simulation time and process rank (`[Now: ... | P...]`). Controlled by the `RUST_LOG` environment variable.
+
+| Macro           | Description             |
+| --------------- | ----------------------- |
+| `dscale_trace!` | Logs at **trace** level |
+| `dscale_debug!` | Logs at **debug** level |
+| `dscale_info!`  | Logs at **info** level  |
+| `dscale_warn!`  | Logs at **warn** level  |
+| `dscale_error!` | Logs at **error** level |
 
 ### Helpers (`dscale::helpers`)
 
@@ -224,7 +265,7 @@ Thread-safe store for passing shared state, metrics, or configuration between pr
 DScale output is controlled via the `RUST_LOG` environment variable.
 
 - **`RUST_LOG=info`**: Shows high-level simulation status and a progress bar.
-- **`RUST_LOG=debug`**: Enables all `debug_process!` macro output and all internal simulation events.
+- **`RUST_LOG=debug`**: Enables all `dscale_debug!` macro output and all internal simulation events.
 - **`RUST_LOG=full::path::to::your::file::or::crate=debug,another::path=debug`**: Filter events only for your specific file or crate.
 
 > [!WARNING]  

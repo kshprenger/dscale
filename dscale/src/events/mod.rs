@@ -1,46 +1,68 @@
+pub(crate) mod ingest;
+
+pub(crate) use ingest::InjestableEvents;
+
 use std::{cmp::Reverse, collections::BinaryHeap};
 
 use crate::{Jiffies, MessagePtr, Rank, TimerId};
 
-pub(crate) enum Step {
+pub(crate) enum NetworkFsm {
+    KeepLatency,
+    KeepBandwidth,
+}
+
+pub(crate) enum Event {
+    Fault(FaultEvents),
+    Handler(RankHandlerEvent),
+}
+
+pub(crate) enum FaultEvents {
+    BreakLink { rank1: Rank, rank2: Rank },
+    RestoreLink { rank1: Rank, rank2: Rank },
+    Isolate { rank: Rank },
+    FinishIsolation { rank: Rank },
+}
+
+pub(crate) enum RankHandlerEvent {
     Start {
         rank: Rank,
     },
-    NetworkStep {
+    Network {
         source: Rank,
         target: Rank,
         message: MessagePtr,
+        fsm: NetworkFsm,
     },
-    TimerStep {
+    Timer {
         rank: Rank,
         id: TimerId,
     },
 }
 
-impl Step {
+impl RankHandlerEvent {
     pub(crate) fn target_rank(&self) -> Rank {
         match self {
-            Step::Start { rank } => *rank,
-            Step::NetworkStep { target, .. } => *target,
-            Step::TimerStep { rank, .. } => *rank,
+            Self::Start { rank } => *rank,
+            Self::Network { target, .. } => *target,
+            Self::Timer { rank, .. } => *rank,
         }
     }
 }
 
-pub(crate) struct TimedStep {
+pub(crate) struct TimedEvent {
     pub(crate) invocation_time: Jiffies,
-    pub(crate) step: Step,
+    pub(crate) event: Event,
 }
 
-impl PartialEq for TimedStep {
+impl PartialEq for TimedEvent {
     fn eq(&self, other: &Self) -> bool {
         self.invocation_time.eq(&other.invocation_time)
     }
 }
 
-impl Eq for TimedStep {}
+impl Eq for TimedEvent {}
 
-impl PartialOrd for TimedStep {
+impl PartialOrd for TimedEvent {
     fn ge(&self, other: &Self) -> bool {
         self.invocation_time.ge(&other.invocation_time)
     }
@@ -58,10 +80,10 @@ impl PartialOrd for TimedStep {
     }
 }
 
-impl Ord for TimedStep {
+impl Ord for TimedEvent {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
         self.invocation_time.cmp(&other.invocation_time)
     }
 }
 
-pub(crate) type StepQueue = BinaryHeap<Reverse<TimedStep>>;
+pub(crate) type EventQueue = BinaryHeap<Reverse<TimedEvent>>;

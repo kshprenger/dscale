@@ -19,7 +19,7 @@ impl ProcessHandle for BroadcastProcess {
 
     fn on_message(&mut self, from: Rank, message: MessagePtr) {
         let msg = message.as_type::<BroadcastMessage>();
-        debug_process!("Received broadcast from {}: data={}", from, msg.data);
+        dscale_debug!("Received broadcast from {}: data={}", from, msg.data);
 
         assert_eq!(msg.data, 42);
 
@@ -27,7 +27,7 @@ impl ProcessHandle for BroadcastProcess {
     }
 
     fn on_timer(&mut self, _id: TimerId) {
-        debug_process!("Broadcasting value 42");
+        dscale_debug!("Broadcasting value 42");
         broadcast(BroadcastMessage { data: 42 });
         schedule_timer_after(Jiffies(100));
     }
