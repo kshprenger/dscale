@@ -6,8 +6,8 @@
 //! for testing and benchmarking.
 //!
 //! The main workflow:
-//! 1. Implement [`ProcessHandle`] for your process logic.
-//! 2. Define messages implementing [`Message`].
+//! 1. Define messages implementing [`Message`].
+//! 2. Implement [`ProcessHandle`] for your process logic.
 //! 3. Configure the simulation with [`SimulationBuilder`].
 //! 4. Call `run_X()` on the result of [`SimulationBuilder::build`].
 

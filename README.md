@@ -118,6 +118,9 @@ When is parallel mode efficient?
 2. on_message execution takes most of simulation time
 3. Independent work inside on_message (not so much synchronization)
 
+> [!CAUTION]
+> You can safely run only one simulation in parallel (simple or parallel), because of thread local state. Simulation lifetime is bounded to runner instance. Once it drops you can run another simulation.
+
 ## Public API
 
 ### Simulation Control
@@ -135,9 +138,11 @@ When is parallel mode efficient?
   - `simple`: Selects single-threaded execution (default). Mutually exclusive with `parallel` — calling both panics.
   - `parallel(threads)`: Selects parallel execution with the given number of worker threads. Mutually exclusive with `simple` — calling both panics.
   - `build`: Finalizes configuration and returns a simulation runner.
-- **`run_full_budget`**: Runs the simulation until the time budget is exhausted.
-- **`run_steps`**: Runs the simulation until it performs the requested number of steps or the global budget is exhausted.
-- **`run_sub_budget`**: Runs the simulation until the sub-budget starting from current timepoint or global budget are exhausted.
+
+- **`SimulationRunner`**:
+  - **`run_full_budget`**: Runs the simulation until the time budget is exhausted.
+  - **`run_steps`**: Runs the simulation until it performs the requested number of steps or the global budget is exhausted.
+  - **`run_sub_budget`**: Runs the simulation until the sub-budget starting from current timepoint or global budget are exhausted.
 
 ### Network Topology
 
@@ -199,7 +204,8 @@ DScale output is controlled via the `RUST_LOG` environment variable.
 - **`RUST_LOG=debug`**: Enables all `debug_process!` macro output and all internal simulation events.
 - **`RUST_LOG=full::path::to::your::file::or::crate=debug,another::path=debug`**: Filter events only for your specific file or crate.
 
-Note: `RUST_LOG=debug` and path-level debug filters only work without the `--release` flag.
+> [!WARNING]  
+> `RUST_LOG=debug` and path-level debug filters only work without the `--release` flag.
 
 ## Thanks to
 
