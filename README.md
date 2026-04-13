@@ -134,6 +134,9 @@ DScale supports injecting network faults into simulations. Faults are scheduled 
 >
 > Without `FAULT=on`, all fault-related events will not do anything.
 
+> [!CAUTION]
+> Fault injection is only supported in single-threaded (`simple`) mode. Using faults with `parallel` mode will panic at build time.
+
 ```rust
 let mut runner = SimulationBuilder::default()
     .add_pool::<MyProcess>("Nodes", 5)
@@ -171,8 +174,8 @@ runner.run_full_budget();
 | `vnic_bandwidth`                                     | Configures per-process network bandwidth limits for "virtual" NIC. `Bounded(usize)`: limits bandwidth (bytes per jiffy). `Unbounded`: no bandwidth limits (default) |
 | `simple`                                             | Selects single-threaded execution (default). Mutually exclusive with `parallel` — calling both panics                                                               |
 | `parallel(threads)`                                  | Selects parallel execution with the given number of worker threads. Mutually exclusive with `simple` — calling both panics                                          |
-| `break_link(start, end, rank1, rank2)`               | Breaks the link between two ranks for the given time interval. Requires `FAULT=on`                                                                                  |
-| `isolate(start, end, rank)`                          | Isolates a rank (breaks all its links) for the given time interval. Requires `FAULT=on`                                                                             |
+| `break_link(start, end, rank1, rank2)`               | Breaks the link between two ranks for the given time interval. Requires `FAULT=on`. Simple mode only                                                                |
+| `isolate(start, end, rank)`                          | Isolates a rank (breaks all its links) for the given time interval. Requires `FAULT=on`. Simple mode only                                                           |
 | `build`                                              | Finalizes configuration and returns a simulation runner                                                                                                             |
 
 **`SimulationRunner`**

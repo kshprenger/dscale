@@ -267,6 +267,10 @@ impl SimulationBuilder {
                 Box::new(runner)
             }
             SimulationFlavor::Parallel(cores) => {
+                assert!(
+                    self.fault_events.is_empty(),
+                    "Fault injection is not supported in parallel mode"
+                );
                 let procs: Vec<Arc<Mutex<dyn ProcessHandle + Send>>> = self
                     .handles
                     .into_iter()
@@ -276,14 +280,12 @@ impl SimulationBuilder {
                     })
                     .collect();
                 let workers = Workers::new(procs, cores, self.seed);
-                let mut runner = ScalableRunner::new(
+                Box::new(ScalableRunner::new(
                     network,
                     self.time_budget,
                     workers,
                     self.safe_parallel_window,
-                );
-                runner.seed_events(self.fault_events);
-                Box::new(runner)
+                ))
             }
         }
     }

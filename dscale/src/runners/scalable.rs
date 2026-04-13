@@ -3,7 +3,7 @@ use std::{cmp::Reverse, collections::VecDeque};
 use crossbeam_channel::RecvError;
 
 use crate::{
-    events::{Event, RankHandlerEvent, TimedEvent},
+    events::{Event, RankHandlerEvent},
     global_unique_id,
     jiffy::Jiffies,
     network::Network,
@@ -45,10 +45,6 @@ impl ScalableRunner {
             busy: vec![false; num_procs],
             waiting: (0..num_procs).map(|_| VecDeque::new()).collect(),
         }
-    }
-
-    pub(crate) fn seed_events(&mut self, events: Vec<Reverse<TimedEvent>>) {
-        self.core.seed_events(events);
     }
 
     fn ensure_started(&mut self) {
