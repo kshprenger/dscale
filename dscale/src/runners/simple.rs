@@ -3,7 +3,6 @@ use std::cmp::Reverse;
 use crate::{
     Jiffies, ProcessHandle,
     events::{Event, RankHandlerEvent, TimedEvent},
-
     global::{
         configuration::setup_local_configuration,
         local_access::{self, setup_local_access},
@@ -120,9 +119,7 @@ impl SimpleRunner {
 
 impl SimulationRunner for SimpleRunner {
     fn run_full_budget(&mut self) -> RunStatus {
-        let status = self.run_loop(self.core.time_budget, None);
-        self.core.progress_bar.finish();
-        status
+        self.run_loop(self.core.time_budget, None)
     }
 
     fn run_steps(&mut self, k: usize) -> RunStatus {

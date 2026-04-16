@@ -20,7 +20,7 @@ macro_rules! dscale_debug {
     ($($arg:tt)+) => { $crate::dscale_log!(debug, $($arg)+); }
 }
 
-/// Logs at **info** levRUSel. See [`dscale_log`].
+/// Logs at **info** level. See [`dscale_log`].
 #[macro_export]
 macro_rules! dscale_info {
     ($($arg:tt)+) => { $crate::dscale_log!(info, $($arg)+); }

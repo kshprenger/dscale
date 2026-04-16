@@ -74,7 +74,6 @@ impl SimulationRunner for ScalableRunner {
         let time_budget = self.core.time_budget;
         let status = self.coordinate(None, time_budget);
         self.join_workers();
-        self.core.progress_bar.finish();
         status
     }
 

@@ -1,4 +1,4 @@
-use rand::{Rng, SeedableRng, distr::Uniform, seq::IndexedRandom};
+use rand::{Rng, SeedableRng, distr::Uniform, rngs::SmallRng, seq::IndexedRandom};
 use rand_distr::{Bernoulli, Normal};
 
 use crate::Jiffies;
@@ -35,13 +35,13 @@ impl Distr {
 
 #[derive(Debug)]
 pub(crate) struct Randomizer {
-    rnd: rand::rngs::SmallRng,
+    rnd: SmallRng,
 }
 
 impl Default for Randomizer {
     fn default() -> Self {
         Self {
-            rnd: rand::rngs::SmallRng::seed_from_u64(0),
+            rnd: SmallRng::seed_from_u64(0),
         }
     }
 }
@@ -49,7 +49,7 @@ impl Default for Randomizer {
 impl Randomizer {
     pub(crate) fn new(seed: Seed) -> Self {
         Self {
-            rnd: rand::rngs::SmallRng::seed_from_u64(seed),
+            rnd: SmallRng::seed_from_u64(seed),
         }
     }
 

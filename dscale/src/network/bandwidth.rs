@@ -1,4 +1,4 @@
-use crate::{Rank, jiffy::Jiffies};
+use crate::{MessagePtr, Rank, jiffy::Jiffies};
 
 /// Per-process NIC bandwidth configuration.
 #[derive(Clone, Copy, Default)]
@@ -29,16 +29,23 @@ impl Bandwidth {
         }
     }
 
-    pub(crate) fn try_pass(&mut self, size: usize, target: Rank, now: Jiffies) -> Option<Jiffies> {
+    pub(crate) fn try_pass(
+        &mut self,
+        message: &MessagePtr,
+        target: Rank,
+        now: Jiffies,
+    ) -> Option<Jiffies> {
         if self.bandwidth == usize::MAX {
             // No bandwidth -> no extra latency
             return None;
         }
 
-        let new_total = self.total_pased[target] + size;
+        let message_size = message.virtual_size();
+
+        let new_total = self.total_pased[target] + message_size;
 
         if new_total > now.0 * self.bandwidth {
-            self.add_passed(size, target);
+            self.add_passed(message_size, target);
             return Some(Jiffies(new_total / self.bandwidth));
         }
 

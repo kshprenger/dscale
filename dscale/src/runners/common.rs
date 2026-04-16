@@ -15,14 +15,13 @@ use crate::{
     runners::fault::FaultState,
 };
 
-use super::{clock::Clock, progress::Bar};
+use super::clock::Clock;
 
 pub(crate) struct RunnerCore {
     pub clock: Clock,
     pub network: Network,
     pub event_queue: EventQueue,
     pub time_budget: Jiffies,
-    pub progress_bar: Bar,
     pub started: bool,
     pub fault: FaultState,
 }
@@ -34,7 +33,6 @@ impl RunnerCore {
             network,
             event_queue: EventQueue::new(),
             time_budget,
-            progress_bar: Bar::new(time_budget),
             started: false,
             fault: FaultState::new(size),
         }
@@ -110,7 +108,6 @@ impl RunnerCore {
 
     pub fn advance_time(&mut self, time: Jiffies) {
         self.clock.fast_forward(time);
-        self.progress_bar.make_progress(time);
     }
 
     fn resolve_network_event(

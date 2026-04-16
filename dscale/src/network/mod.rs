@@ -61,10 +61,7 @@ impl Network {
                 ..
             } => match fsm {
                 NetworkFsm::KeepLatency => {
-                    match self
-                        .bandwidth
-                        .try_pass(message.virtual_size(), *target, invocation_time)
-                    {
+                    match self.bandwidth.try_pass(message, *target, invocation_time) {
                         None => NetworkDecision::Ready(event),
                         Some(additional_latency) => {
                             *fsm = NetworkFsm::KeepBandwidth;

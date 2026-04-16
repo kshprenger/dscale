@@ -267,12 +267,16 @@ All logging macros prefix output with the current simulation time and process ra
 
 DScale output is controlled via the `RUST_LOG` environment variable.
 
-- **`RUST_LOG=info`**: Shows high-level simulation status and a progress bar.
-- **`RUST_LOG=debug`**: Enables all `dscale_debug!` macro output and all internal simulation events.
-- **`RUST_LOG=full::path::to::your::file::or::crate=debug,another::path=debug`**: Filter events only for your specific file or crate.
+- **`RUST_LOG=info`**: Shows high-level simulation status.
+- **`RUST_LOG=[some_level]`**: Enables all `dscale_[level < some_level]!` macros output.
+- **`RUST_LOG=full::path::to::your::file::or::crate=[level],another::path=[level]`**: Filter events only for your specific file or crate.
 
 > [!WARNING]  
-> `RUST_LOG=debug` and path-level debug filters only work without the `--release` flag.
+> `RUST_LOG=[level > info]` and path-level debug filters only work without the `--release` flag.
+
+## Examples
+
+You can find usage examples [here](https://codeberg.org/kshprenger/dscale/src/branch/main/examples)
 
 ## Thanks to
 
