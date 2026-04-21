@@ -108,9 +108,7 @@ impl ScalableRunner {
                 Ok(first) => {
                     self.ingest(first);
                     steps += 1;
-
                     let global_now = self.core.clock.now();
-
                     if global_now >= deadline {
                         if global_now >= self.core.time_budget {
                             return RunStatus::BudgetExhausted { steps };
