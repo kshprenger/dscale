@@ -1,4 +1,3 @@
-export FAULT := env("FAULT", "off")
 run := if env("RELEASE", "off") == "on" { "cargo run --release --bin" } else { "cargo run --bin" }
 
 [parallel]
@@ -32,7 +31,7 @@ timers:
     {{ run }} timers
 
 fault_break_link:
-    {{ run }} fault_break_link
+    FAULT=on {{ run }} fault_break_link
 
 fault_isolate:
-    {{ run }} fault_isolate
+    FAULT=on {{ run }} fault_isolate
