@@ -12,10 +12,7 @@ use crate::{
     },
 };
 use crossbeam_channel::{Receiver, RecvError, Sender};
-use std::{
-    sync::{Arc, Mutex},
-    thread::{self, JoinHandle},
-};
+use std::thread::{self, JoinHandle};
 
 pub(crate) struct WorkItem {
     pub task_id: TaskId,
@@ -36,7 +33,7 @@ pub(crate) struct Workers {
 
 impl Workers {
     pub(crate) fn new(
-        procs: Vec<Arc<Mutex<dyn ProcessHandle + Send>>>,
+        procs: Vec<Box<dyn ProcessHandle + Send>>,
         threads: Threads,
         seed: Seed,
     ) -> Self {
@@ -49,7 +46,7 @@ impl Workers {
 
         let (result_tx, result_rx) = crossbeam_channel::bounded::<TaskResult>(4 * num_procs);
 
-        let mut per_thread: Vec<Vec<(usize, Arc<Mutex<dyn ProcessHandle + Send>>)>> =
+        let mut per_thread: Vec<Vec<(usize, Box<dyn ProcessHandle + Send>)>> =
             (0..threads_number).map(|_| Vec::new()).collect();
 
         for (global_id, proc) in procs.into_iter().enumerate() {
@@ -58,7 +55,7 @@ impl Workers {
 
         let thread_handles = per_thread
             .into_iter()
-            .map(|owned_procs| {
+            .map(|mut owned_procs| {
                 let (work_tx, work_rx) = crossbeam_channel::bounded::<WorkItem>(100);
                 let result_tx = result_tx.clone();
 
@@ -71,20 +68,18 @@ impl Workers {
                         event,
                     }) = work_rx.recv()
                     {
-                        let (global_id, ref proc) = owned_procs[proc_idx];
+                        let (global_id, ref mut proc) = owned_procs[proc_idx];
                         let rank = global_id as Rank;
 
                         local_access::prepare_task(task_id, rank);
 
-                        let mut guard = proc.lock().unwrap();
                         match event {
-                            RankHandlerEvent::Start { .. } => guard.on_start(),
+                            RankHandlerEvent::Start { .. } => proc.on_start(),
                             RankHandlerEvent::Network {
                                 source, message, ..
-                            } => guard.on_message(source, message),
-                            RankHandlerEvent::Timer { id, .. } => guard.on_timer(id),
+                            } => proc.on_message(source, message),
+                            RankHandlerEvent::Timer { id, .. } => proc.on_timer(id),
                         }
-                        drop(guard);
 
                         local_access::done();
                     }

@@ -1,4 +1,4 @@
-use crate::{Rank, global::kv, random::Seed, rank};
+use crate::{global::kv, random::Seed, rank};
 
 pub(crate) fn setup_global_configuration(proc_num: usize) {
     kv::set::<usize>("proc_num", proc_num)

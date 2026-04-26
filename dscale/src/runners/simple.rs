@@ -13,11 +13,15 @@ use crate::{
 
 pub(crate) struct SimpleRunner {
     core: RunnerCore,
-    procs: Vec<Box<dyn ProcessHandle>>,
+    procs: Vec<Box<dyn ProcessHandle + Send>>,
 }
 
 impl SimpleRunner {
-    pub(crate) fn new(core: RunnerCore, procs: Vec<Box<dyn ProcessHandle>>, seed: Seed) -> Self {
+    pub(crate) fn new(
+        core: RunnerCore,
+        procs: Vec<Box<dyn ProcessHandle + Send>>,
+        seed: Seed,
+    ) -> Self {
         setup_local_configuration(procs.len(), seed);
         let (tx, _rx) = crossbeam_channel::unbounded::<TaskResult>();
         setup_local_access(seed, tx);

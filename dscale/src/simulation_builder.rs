@@ -1,7 +1,4 @@
-use std::{
-    collections::{HashMap, HashSet},
-    sync::{Arc, Mutex},
-};
+use std::collections::{HashMap, HashSet};
 
 use std::cmp::Reverse;
 
@@ -261,16 +258,15 @@ impl SimulationBuilder {
         global::configuration::setup_global_configuration(n);
         global::setup_shared_access(topology);
 
-        let proc_num = self.handles.len();
-        let runner_core = RunnerCore::new(network, self.time_budget, proc_num);
+        let procs: Vec<Box<dyn ProcessHandle + Send>> = self
+            .handles
+            .into_iter()
+            .map(|opt| opt.expect("uninitialized process slot") as Box<dyn ProcessHandle + Send>)
+            .collect();
+        let runner_core = RunnerCore::new(network, self.time_budget, procs.len());
 
         match self.flavor.unwrap_or_default() {
             SimulationFlavor::Simple => {
-                let procs: Vec<Box<dyn ProcessHandle>> = self
-                    .handles
-                    .into_iter()
-                    .map(|opt| opt.expect("Uninitialized process slot") as Box<dyn ProcessHandle>)
-                    .collect();
                 let mut runner = SimpleRunner::new(runner_core, procs, self.seed);
                 runner.seed_events(self.fault_events);
                 Box::new(runner)
@@ -280,14 +276,6 @@ impl SimulationBuilder {
                     self.fault_events.is_empty(),
                     "Fault injection is not supported in parallel mode"
                 );
-                let procs: Vec<Arc<Mutex<dyn ProcessHandle + Send>>> = self
-                    .handles
-                    .into_iter()
-                    .map(|opt| {
-                        let handle = opt.expect("Uninitialized process slot");
-                        Arc::new(Mutex::new(handle)) as Arc<Mutex<dyn ProcessHandle + Send>>
-                    })
-                    .collect();
                 let workers = Workers::new(procs, cores, self.seed);
                 Box::new(ScalableRunner::new(
                     runner_core,
