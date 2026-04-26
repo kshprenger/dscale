@@ -42,9 +42,7 @@ impl Workers {
     ) -> Self {
         let num_procs = procs.len();
 
-        for id in 0..num_procs {
-            setup_local_configuration(id, seed);
-        }
+        setup_local_configuration(num_procs, seed);
 
         let threads_number: usize = threads.into();
         log::warn!("Using {threads_number} threads for simulation");

@@ -18,9 +18,7 @@ pub(crate) struct SimpleRunner {
 
 impl SimpleRunner {
     pub(crate) fn new(core: RunnerCore, procs: Vec<Box<dyn ProcessHandle>>, seed: Seed) -> Self {
-        for id in 0..procs.len() {
-            setup_local_configuration(id, seed);
-        }
+        setup_local_configuration(procs.len(), seed);
         let (tx, _rx) = crossbeam_channel::unbounded::<TaskResult>();
         setup_local_access(seed, tx);
         Self { core, procs }
