@@ -7,7 +7,6 @@ use crate::{
         configuration::setup_local_configuration,
         local_access::{self, setup_local_access},
     },
-    network::Network,
     random::Seed,
     runners::{RunStatus, SimulationRunner, common::RunnerCore, task::TaskResult},
 };
@@ -18,21 +17,13 @@ pub(crate) struct SimpleRunner {
 }
 
 impl SimpleRunner {
-    pub(crate) fn new(
-        network: Network,
-        time_budget: Jiffies,
-        procs: Vec<Box<dyn ProcessHandle>>,
-        seed: Seed,
-    ) -> Self {
+    pub(crate) fn new(core: RunnerCore, procs: Vec<Box<dyn ProcessHandle>>, seed: Seed) -> Self {
         for id in 0..procs.len() {
             setup_local_configuration(id, seed);
         }
         let (tx, _rx) = crossbeam_channel::unbounded::<TaskResult>();
         setup_local_access(seed, tx);
-        Self {
-            core: RunnerCore::new(network, time_budget, procs.len()),
-            procs,
-        }
+        Self { core, procs }
     }
 
     pub(crate) fn seed_events(&mut self, events: Vec<Reverse<TimedEvent>>) {

@@ -6,7 +6,6 @@ use crate::{
     events::{Event, RankHandlerEvent},
     global_unique_id,
     jiffy::Jiffies,
-    network::Network,
     runners::{
         RunStatus, SimulationRunner,
         common::RunnerCore,
@@ -29,15 +28,10 @@ pub(crate) struct ScalableRunner {
 }
 
 impl ScalableRunner {
-    pub(crate) fn new(
-        network: Network,
-        time_budget: Jiffies,
-        workers: Workers,
-        safe_window: Jiffies,
-    ) -> Self {
+    pub(crate) fn new(core: RunnerCore, workers: Workers, safe_window: Jiffies) -> Self {
         let num_procs = workers.num_procs();
         Self {
-            core: RunnerCore::new(network, time_budget, num_procs),
+            core,
             workers,
             window_delta: safe_window,
             on_execution: TaskIndex::new(),

@@ -11,11 +11,10 @@ use crate::{
     global,
     jiffy::Jiffies,
     network::{BandwidthConfig, Network},
-    random::Distr,
-    random::Seed,
+    random::{Distr, Seed},
     runners::{
-        SimulationRunner, scalable::ScalableRunner, simple::SimpleRunner, threads::Threads,
-        workers::Workers,
+        SimulationRunner, common::RunnerCore, scalable::ScalableRunner, simple::SimpleRunner,
+        threads::Threads, workers::Workers,
     },
     simulation_flavor::SimulationFlavor,
     topology::{GLOBAL_POOL, LatencyTopology, PoolListing, Topology},
@@ -33,7 +32,7 @@ fn init_logger() {
 pub struct SimulationBuilder {
     seed: Seed,
     time_budget: Jiffies,
-    proc_id: usize,
+    next_proc_id: usize,
     handles: Vec<Option<Box<dyn ProcessHandle + Send>>>,
     pools: HashMap<String, Vec<Rank>>,
     latency_topology: LatencyTopology,
@@ -42,6 +41,7 @@ pub struct SimulationBuilder {
     flavor: Option<SimulationFlavor>,
     safe_parallel_window: Jiffies,
     fault_events: Vec<Reverse<TimedEvent>>,
+    simulation_name: Option<String>,
 }
 
 impl Default for SimulationBuilder {
@@ -49,7 +49,7 @@ impl Default for SimulationBuilder {
         Self {
             seed: Seed::default(),
             time_budget: Jiffies::default(),
-            proc_id: 0,
+            next_proc_id: 0,
             handles: Vec::new(),
             pools: HashMap::default(),
             latency_topology: LatencyTopology::default(),
@@ -58,6 +58,7 @@ impl Default for SimulationBuilder {
             flavor: None,
             safe_parallel_window: Jiffies(usize::MAX),
             fault_events: Vec::new(),
+            simulation_name: None,
         }
     }
 }
@@ -71,8 +72,8 @@ impl SimulationBuilder {
         size: usize,
     ) -> SimulationBuilder {
         (0..size).for_each(|_| {
-            let id = self.proc_id;
-            self.proc_id += 1;
+            let id = self.next_proc_id;
+            self.next_proc_id += 1;
             self.handles.push(Some(Box::new(P::default())));
             self.pools.entry(name.to_string()).or_default().push(id);
             self.pools
@@ -214,6 +215,11 @@ impl SimulationBuilder {
         }));
     }
 
+    pub fn name(mut self, name: &str) -> Self {
+        self.simulation_name = Some(name.to_string());
+        self
+    }
+
     /// Finalizes configuration and builds the simulation runner.
     pub fn build(mut self) -> Box<dyn SimulationRunner> {
         init_logger();
@@ -221,7 +227,7 @@ impl SimulationBuilder {
         let mut pool_listing = PoolListing::default();
 
         // Ensure latency_topology matrix is sized for all processes
-        let n = self.proc_id;
+        let n = self.next_proc_id;
         self.latency_topology.resize_with(n, || vec![None; n]);
         for row in &mut self.latency_topology {
             row.resize(n, None);
@@ -255,6 +261,9 @@ impl SimulationBuilder {
         global::configuration::setup_global_configuration(n);
         global::setup_shared_access(topology);
 
+        let proc_num = self.handles.len();
+        let runner_core = RunnerCore::new(network, self.time_budget, proc_num);
+
         match self.flavor.unwrap_or_default() {
             SimulationFlavor::Simple => {
                 let procs: Vec<Box<dyn ProcessHandle>> = self
@@ -262,7 +271,7 @@ impl SimulationBuilder {
                     .into_iter()
                     .map(|opt| opt.expect("Uninitialized process slot") as Box<dyn ProcessHandle>)
                     .collect();
-                let mut runner = SimpleRunner::new(network, self.time_budget, procs, self.seed);
+                let mut runner = SimpleRunner::new(runner_core, procs, self.seed);
                 runner.seed_events(self.fault_events);
                 Box::new(runner)
             }
@@ -281,8 +290,7 @@ impl SimulationBuilder {
                     .collect();
                 let workers = Workers::new(procs, cores, self.seed);
                 Box::new(ScalableRunner::new(
-                    network,
-                    self.time_budget,
+                    runner_core,
                     workers,
                     self.safe_parallel_window,
                 ))

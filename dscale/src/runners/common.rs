@@ -18,12 +18,12 @@ use crate::{
 use super::clock::Clock;
 
 pub(crate) struct RunnerCore {
-    pub clock: Clock,
-    pub network: Network,
+    pub(super) clock: Clock,
+    network: Network,
     pub event_queue: EventQueue,
     pub time_budget: Jiffies,
-    pub started: bool,
-    pub fault: FaultState,
+    started: bool,
+    fault: FaultState,
 }
 
 impl RunnerCore {
