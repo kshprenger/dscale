@@ -18,7 +18,7 @@ categories = ["simulation", "development-tools::testing", "network-programming"]
 crossbeam-channel = "0.5.15"
 dashmap = "6.1.0"
 env_logger = "0.11.8"
-smallvec = { version = "1" }
+smallvec = { version = "1", features = ["union"] }
 log = { version = "0.4.29", features = ["release_max_level_info"] }
 mimalloc = "0.1.48"
 rand = "0.9.2"
