@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use std::cmp::Reverse;
 
+use crate::process_handle::ProcessHandlePtr;
 use crate::{
     Pid, ProcessHandle,
     events::{Event, FaultEvents, TimedEvent},
@@ -17,10 +18,6 @@ use crate::{
     topology::{GLOBAL_POOL, LatencyTopology, PoolListing, Topology},
 };
 
-fn init_logger() {
-    let _ = env_logger::Builder::from_default_env().try_init();
-}
-
 /// Builder for configuring and constructing a simulation.
 ///
 /// Use the builder methods to add process pools, set network topology,
@@ -30,7 +27,7 @@ pub struct SimulationBuilder {
     seed: Seed,
     time_budget: Jiffies,
     next_pid: usize,
-    handles: Vec<Option<Box<dyn ProcessHandle + Send>>>,
+    handles: Vec<Option<ProcessHandlePtr>>,
     pools: HashMap<String, Vec<Pid>>,
     latency_topology: LatencyTopology,
     configured_pairs: HashSet<(String, String)>,
@@ -217,9 +214,31 @@ impl SimulationBuilder {
         self
     }
 
+    fn init_logger(simulation_name: Option<String>) {
+        let mut builder = env_logger::Builder::from_default_env();
+
+        if let Some(name) = simulation_name {
+            builder.format(move |buf, record| {
+                use std::io::Write;
+                let level = record.level();
+                let level_style = buf.default_level_style(level);
+                writeln!(
+                    buf,
+                    "[{} {level_style}{:>5}{level_style:#} {}] [Simulation:{name}] {}",
+                    buf.timestamp(),
+                    level,
+                    record.target(),
+                    record.args()
+                )
+            });
+        }
+
+        let _ = builder.try_init();
+    }
+
     /// Finalizes configuration and builds the simulation runner.
     pub fn build(mut self) -> Box<dyn SimulationRunner> {
-        init_logger();
+        Self::init_logger(self.simulation_name);
 
         let mut pool_listing = PoolListing::default();
 
@@ -259,10 +278,10 @@ impl SimulationBuilder {
         global::configuration::setup_local_configuration(n, self.seed);
         global::setup_shared_access(topology);
 
-        let procs: Vec<Box<dyn ProcessHandle + Send>> = self
+        let procs: Vec<ProcessHandlePtr> = self
             .handles
             .into_iter()
-            .map(|opt| opt.expect("uninitialized process slot") as Box<dyn ProcessHandle + Send>)
+            .map(|opt| opt.expect("uninitialized process slot") as ProcessHandlePtr)
             .collect();
         let runner_core = RunnerCore::new(network, self.time_budget, procs.len());
 

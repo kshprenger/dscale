@@ -33,3 +33,5 @@ impl<T: ProcessHandle + ?Sized> ProcessHandle for Box<T> {
         (**self).on_timer(id)
     }
 }
+
+pub(crate) type ProcessHandlePtr = Box<dyn ProcessHandle + Send>;

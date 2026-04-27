@@ -1,22 +1,18 @@
 use std::cmp::Reverse;
 
 use crate::{
-    Jiffies, ProcessHandle,
-    events::{Event, PidHandlerEvent, TimedEvent},
-    global::local_access::{self, setup_local_access},
-    random::Seed,
-    runners::{RunStatus, SimulationRunner, common::RunnerCore, task::TaskResult},
+    Jiffies, ProcessHandle, events::{Event, PidHandlerEvent, TimedEvent}, global::local_access::{self, setup_local_access}, process_handle::ProcessHandlePtr, random::Seed, runners::{RunStatus, SimulationRunner, common::RunnerCore, task::TaskResult}
 };
 
 pub(crate) struct SimpleRunner {
     core: RunnerCore,
-    procs: Vec<Box<dyn ProcessHandle + Send>>,
+    procs: Vec<ProcessHandlePtr>,
 }
 
 impl SimpleRunner {
     pub(crate) fn new(
         core: RunnerCore,
-        procs: Vec<Box<dyn ProcessHandle + Send>>,
+        procs: Vec<ProcessHandlePtr>,
         seed: Seed,
     ) -> Self {
         let (tx, _rx) = crossbeam_channel::unbounded::<TaskResult>();
