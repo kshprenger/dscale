@@ -1,10 +1,7 @@
 use crate::{
-    ProcessHandle, Pid,
+    Pid, ProcessHandle,
     events::PidHandlerEvent,
-    global::{
-        configuration::setup_local_configuration,
-        local_access::{self, setup_local_access},
-    },
+    global::local_access::{self, setup_local_access},
     random::Seed,
     runners::{
         task::{TaskId, TaskResult},
@@ -38,9 +35,6 @@ impl Workers {
         seed: Seed,
     ) -> Self {
         let num_procs = procs.len();
-
-        setup_local_configuration(num_procs, seed);
-
         let threads_number: usize = threads.into();
         log::warn!("Using {threads_number} threads for simulation");
 

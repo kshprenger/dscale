@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use std::cmp::Reverse;
 
 use crate::{
-    ProcessHandle, Pid,
+    Pid, ProcessHandle,
     events::{Event, FaultEvents, TimedEvent},
     global,
     jiffy::Jiffies,
@@ -256,6 +256,7 @@ impl SimulationBuilder {
         let network = Network::new(self.seed, self.bandwidth, topology.clone());
 
         global::configuration::setup_global_configuration(n);
+        global::configuration::setup_local_configuration(n, self.seed);
         global::setup_shared_access(topology);
 
         let procs: Vec<Box<dyn ProcessHandle + Send>> = self

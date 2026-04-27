@@ -3,10 +3,7 @@ use std::cmp::Reverse;
 use crate::{
     Jiffies, ProcessHandle,
     events::{Event, PidHandlerEvent, TimedEvent},
-    global::{
-        configuration::setup_local_configuration,
-        local_access::{self, setup_local_access},
-    },
+    global::local_access::{self, setup_local_access},
     random::Seed,
     runners::{RunStatus, SimulationRunner, common::RunnerCore, task::TaskResult},
 };
@@ -22,7 +19,6 @@ impl SimpleRunner {
         procs: Vec<Box<dyn ProcessHandle + Send>>,
         seed: Seed,
     ) -> Self {
-        setup_local_configuration(procs.len(), seed);
         let (tx, _rx) = crossbeam_channel::unbounded::<TaskResult>();
         setup_local_access(seed, tx);
         Self { core, procs }
