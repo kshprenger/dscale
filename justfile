@@ -1,6 +1,9 @@
 run := if env("RELEASE", "off") == "on" { "cargo run --release --bin" } else { "cargo run --bin" }
 
 [parallel]
+test: bandwidth broadcast multidc_pingpong partial_steps partial_subbudget steps_count timers fault_break_link fault_isolate
+
+[parallel]
 examples: bandwidth broadcast heavy_broadcast multidc_pingpong partial_steps partial_subbudget ring steps_count timers fault_break_link fault_isolate
 
 bandwidth:
