@@ -16,7 +16,7 @@ pub use local_access::broadcast;
 pub use local_access::broadcast_within_pool;
 pub use local_access::choose_from_pool;
 pub use local_access::now;
-pub use local_access::rank;
+pub use local_access::pid;
 pub use local_access::schedule_timer_after;
 pub use local_access::send_random;
 pub use local_access::send_random_from_pool;

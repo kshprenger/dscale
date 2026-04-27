@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use std::cmp::Reverse;
 
 use crate::{
-    ProcessHandle, Rank,
+    ProcessHandle, Pid,
     events::{Event, FaultEvents, TimedEvent},
     global,
     jiffy::Jiffies,
@@ -29,9 +29,9 @@ fn init_logger() {
 pub struct SimulationBuilder {
     seed: Seed,
     time_budget: Jiffies,
-    next_proc_id: usize,
+    next_pid: usize,
     handles: Vec<Option<Box<dyn ProcessHandle + Send>>>,
-    pools: HashMap<String, Vec<Rank>>,
+    pools: HashMap<String, Vec<Pid>>,
     latency_topology: LatencyTopology,
     configured_pairs: HashSet<(String, String)>,
     bandwidth: BandwidthConfig,
@@ -46,7 +46,7 @@ impl Default for SimulationBuilder {
         Self {
             seed: Seed::default(),
             time_budget: Jiffies::default(),
-            next_proc_id: 0,
+            next_pid: 0,
             handles: Vec::new(),
             pools: HashMap::default(),
             latency_topology: LatencyTopology::default(),
@@ -69,8 +69,8 @@ impl SimulationBuilder {
         size: usize,
     ) -> SimulationBuilder {
         (0..size).for_each(|_| {
-            let id = self.next_proc_id;
-            self.next_proc_id += 1;
+            let id = self.next_pid;
+            self.next_pid += 1;
             self.handles.push(Some(Box::new(P::default())));
             self.pools.entry(name.to_string()).or_default().push(id);
             self.pools
@@ -107,13 +107,13 @@ impl SimulationBuilder {
     }
 
     fn apply_latency(&mut self, from: &str, to: &str, distr: Distr) {
-        let from_vec: Vec<Rank> = self
+        let from_vec: Vec<Pid> = self
             .pools
             .get(from)
             .unwrap_or_else(|| panic!("No pool found: {from}"))
             .clone();
 
-        let to_vec: Vec<Rank> = self
+        let to_vec: Vec<Pid> = self
             .pools
             .get(to)
             .unwrap_or_else(|| panic!("No pool found: {to}"))
@@ -128,20 +128,20 @@ impl SimulationBuilder {
             .flat_map(|x| to_vec.iter().map(move |y| (*y, *x)));
 
         // Ensure matrix is large enough
-        let max_rank = from_vec
+        let max_pid = from_vec
             .iter()
             .chain(to_vec.iter())
             .copied()
             .max()
             .unwrap_or(0)
             + 1;
-        if self.latency_topology.len() < max_rank {
+        if self.latency_topology.len() < max_pid {
             self.latency_topology
-                .resize_with(max_rank, || vec![None; max_rank]);
+                .resize_with(max_pid, || vec![None; max_pid]);
         }
         for row in &mut self.latency_topology {
-            if row.len() < max_rank {
-                row.resize(max_rank, None);
+            if row.len() < max_pid {
+                row.resize(max_pid, None);
             }
         }
 
@@ -189,19 +189,19 @@ impl SimulationBuilder {
         self
     }
 
-    /// Breaks the link between two ranks from `start` until `end`.
-    pub fn break_link(mut self, start: Jiffies, end: Jiffies, rank1: Rank, rank2: Rank) -> Self {
+    /// Breaks the link between two pids from `start` until `end`.
+    pub fn break_link(mut self, start: Jiffies, end: Jiffies, pid1: Pid, pid2: Pid) -> Self {
         debug_assert!(start <= end, "break end should be greater than start");
-        self.push_fault(start, FaultEvents::BreakLink { rank1, rank2 });
-        self.push_fault(end, FaultEvents::RestoreLink { rank1, rank2 });
+        self.push_fault(start, FaultEvents::BreakLink { pid1, pid2 });
+        self.push_fault(end, FaultEvents::RestoreLink { pid1, pid2 });
         self
     }
 
-    /// Isolates a rank (breaks all its links) from `start` until `end`.
-    pub fn isolate(mut self, start: Jiffies, end: Jiffies, rank: Rank) -> Self {
+    /// Isolates a pid (breaks all its links) from `start` until `end`.
+    pub fn isolate(mut self, start: Jiffies, end: Jiffies, pid: Pid) -> Self {
         debug_assert!(start <= end, "isolation end should be greater than start");
-        self.push_fault(start, FaultEvents::Isolate { rank });
-        self.push_fault(end, FaultEvents::FinishIsolation { rank });
+        self.push_fault(start, FaultEvents::Isolate { pid });
+        self.push_fault(end, FaultEvents::FinishIsolation { pid });
         self
     }
 
@@ -224,7 +224,7 @@ impl SimulationBuilder {
         let mut pool_listing = PoolListing::default();
 
         // Ensure latency_topology matrix is sized for all processes
-        let n = self.next_proc_id;
+        let n = self.next_pid;
         self.latency_topology.resize_with(n, || vec![None; n]);
         for row in &mut self.latency_topology {
             row.resize(n, None);

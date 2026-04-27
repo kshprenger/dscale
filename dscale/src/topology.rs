@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use rustc_hash::FxHashMap;
 
-use crate::{Rank, random::Distr};
+use crate::{Pid, random::Distr};
 
 pub(crate) type LatencyTopology = Vec<Vec<Option<Distr>>>;
-pub(crate) type PoolListing = FxHashMap<String, Vec<Rank>>;
+pub(crate) type PoolListing = FxHashMap<String, Vec<Pid>>;
 
 /// Name of the implicit pool that contains every process.
 pub const GLOBAL_POOL: &str = "global_pool";
@@ -27,11 +27,11 @@ impl Topology {
         })
     }
 
-    pub(crate) fn get_distribution(&self, from: Rank, to: Rank) -> Distr {
+    pub(crate) fn get_distribution(&self, from: Pid, to: Pid) -> Distr {
         self.latency_topology[from][to].expect("No distr found")
     }
 
-    pub(crate) fn list_pool(&self, pool_name: &str) -> &[Rank] {
+    pub(crate) fn list_pool(&self, pool_name: &str) -> &[Pid] {
         self.pool_listing.get(pool_name).expect("Invalid pool name")
     }
 }

@@ -6,7 +6,7 @@ use crate::{
     Jiffies,
     destination::Destination,
     events::{
-        Event, EventQueue, FaultEvents, InjestableEvents, NetworkFsm, RankHandlerEvent, TimedEvent,
+        Event, EventQueue, FaultEvents, InjestableEvents, NetworkFsm, PidHandlerEvent, TimedEvent,
     },
     global::{self, local_access::InjestableEventBatch},
     list_pool,
@@ -52,14 +52,14 @@ impl RunnerCore {
         true
     }
 
-    pub fn handle_rank_handler_event(
+    pub fn handle_pid_handler_event(
         &mut self,
         invocation_time: Jiffies,
-        handler_event: RankHandlerEvent,
-    ) -> Option<RankHandlerEvent> {
+        handler_event: PidHandlerEvent,
+    ) -> Option<PidHandlerEvent> {
         let result = match handler_event {
-            RankHandlerEvent::Start { .. } => return Some(handler_event),
-            RankHandlerEvent::Network { target, source, .. } => {
+            PidHandlerEvent::Start { .. } => return Some(handler_event),
+            PidHandlerEvent::Network { target, source, .. } => {
                 if cfg!(fault_enabled) {
                     if self.fault.is_link_broken(target, source) {
                         debug!("Discard event, source: P{source}, target: P{target}");
@@ -68,7 +68,7 @@ impl RunnerCore {
                 }
                 self.network.decide(invocation_time, handler_event)
             }
-            RankHandlerEvent::Timer { .. } => return Some(handler_event),
+            PidHandlerEvent::Timer { .. } => return Some(handler_event),
         };
         match result {
             NetworkDecision::Keep(timed_event) => {
@@ -81,10 +81,10 @@ impl RunnerCore {
 
     pub fn handle_fault_event(&mut self, event: FaultEvents) {
         match event {
-            FaultEvents::BreakLink { rank1, rank2 } => self.fault.break_link(rank1, rank2),
-            FaultEvents::RestoreLink { rank1, rank2 } => self.fault.restore_link(rank1, rank2),
-            FaultEvents::Isolate { rank } => self.fault.isolate(rank),
-            FaultEvents::FinishIsolation { rank } => self.fault.restore(rank),
+            FaultEvents::BreakLink { pid1, pid2 } => self.fault.break_link(pid1, pid2),
+            FaultEvents::RestoreLink { pid1, pid2 } => self.fault.restore_link(pid1, pid2),
+            FaultEvents::Isolate { pid } => self.fault.isolate(pid),
+            FaultEvents::FinishIsolation { pid } => self.fault.restore(pid),
         }
     }
 
@@ -98,10 +98,10 @@ impl RunnerCore {
                     message,
                 } => self.resolve_network_event(now, source, destination, message),
                 InjestableEvents::TimerEvent {
-                    rank,
+                    pid,
                     id,
                     fire_after,
-                } => self.resolve_timer_event(now, rank, id, fire_after),
+                } => self.resolve_timer_event(now, pid, id, fire_after),
             }
         }
     }
@@ -127,7 +127,7 @@ impl RunnerCore {
             let latency = self.network.compute_latency(source, target);
             self.event_queue.push(Reverse(TimedEvent {
                 invocation_time: now + latency,
-                event: Event::Handler(RankHandlerEvent::Network {
+                event: Event::Handler(PidHandlerEvent::Network {
                     source,
                     target,
                     message,
@@ -145,10 +145,10 @@ impl RunnerCore {
         }
     }
 
-    fn resolve_timer_event(&mut self, now: Jiffies, rank: usize, id: usize, fire_after: Jiffies) {
+    fn resolve_timer_event(&mut self, now: Jiffies, pid: usize, id: usize, fire_after: Jiffies) {
         self.event_queue.push(Reverse(TimedEvent {
             invocation_time: now + fire_after,
-            event: Event::Handler(RankHandlerEvent::Timer { rank, id }),
+            event: Event::Handler(PidHandlerEvent::Timer { pid, id }),
         }));
     }
 }

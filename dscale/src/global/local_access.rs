@@ -10,7 +10,7 @@ use crate::random::{Randomizer, Seed};
 use crate::runners::task::{TaskId, TaskResult};
 use crate::{MessagePtr, global_unique_id};
 
-use crate::{Message, Rank, dscale_debug, jiffy::Jiffies, timer::TimerId, topology::GLOBAL_POOL};
+use crate::{Message, Pid, dscale_debug, jiffy::Jiffies, timer::TimerId, topology::GLOBAL_POOL};
 
 const PREDICTION_SCHEDULED_PER_STEP: usize = 2;
 
@@ -33,7 +33,7 @@ pub(crate) fn setup_local_access(seed: Seed, coordinator: Sender<TaskResult>) {
 
 #[derive(Default)]
 pub(crate) struct LocalAccess {
-    rank: Rank,
+    pid: Pid,
     current_task: TaskId,
     now: Jiffies,
     random: Randomizer,
@@ -44,16 +44,16 @@ pub(crate) struct LocalAccess {
 impl LocalAccess {
     fn broadcast_within_pool(&mut self, pool_name: &'static str, message: impl Message + 'static) {
         self.scheduled_events.push(InjestableEvents::NetworkEvent {
-            source: self.rank,
+            source: self.pid,
             destination: Destination::BroadcastWithinPool(pool_name),
             message: MessagePtr::new(message),
         });
     }
 
-    fn send_to(&mut self, rank: Rank, message: impl Message + 'static) {
+    fn send_to(&mut self, pid: Pid, message: impl Message + 'static) {
         self.scheduled_events.push(InjestableEvents::NetworkEvent {
-            source: self.rank,
-            destination: Destination::Target(rank),
+            source: self.pid,
+            destination: Destination::Target(pid),
             message: MessagePtr::new(message),
         });
     }
@@ -63,7 +63,7 @@ impl LocalAccess {
         self.send_to(target, message);
     }
 
-    fn choose_from_pool(&mut self, pool_name: &str) -> Rank {
+    fn choose_from_pool(&mut self, pool_name: &str) -> Pid {
         let pool = super::shared_access::list_pool(pool_name);
         self.random.choose_from_slice(pool)
     }
@@ -71,7 +71,7 @@ impl LocalAccess {
     fn schedule_timer_after(&mut self, after: Jiffies) -> TimerId {
         let timer_id = global_unique_id();
         self.scheduled_events.push(InjestableEvents::TimerEvent {
-            rank: self.rank,
+            pid: self.pid,
             id: timer_id,
             fire_after: after,
         });
@@ -85,7 +85,7 @@ impl LocalAccess {
             .expect("No coordinator")
             .send(TaskResult {
                 id: self.current_task,
-                rank: self.rank,
+                pid: self.pid,
                 events: mem::take(&mut self.scheduled_events),
             });
     }
@@ -94,22 +94,22 @@ impl LocalAccess {
         mem::take(&mut self.scheduled_events)
     }
 
-    fn rank(&self) -> Rank {
-        self.rank
+    fn pid(&self) -> Pid {
+        self.pid
     }
 }
 
-pub(crate) fn prepare(rank: Rank, now: Jiffies) {
+pub(crate) fn prepare(pid: Pid, now: Jiffies) {
     with_local_access(|access| {
-        access.rank = rank;
+        access.pid = pid;
         access.now = now;
     });
 }
 
-pub(crate) fn prepare_task(task_id: TaskId, rank: Rank) {
+pub(crate) fn prepare_task(task_id: TaskId, pid: Pid) {
     with_local_access(|access| {
         access.current_task = task_id;
-        access.rank = rank;
+        access.pid = pid;
         access.now = task_id.0;
     });
 }
@@ -140,10 +140,10 @@ pub fn broadcast_within_pool(pool: &'static str, message: impl Message + 'static
     with_local_access(|access| access.broadcast_within_pool(pool, message));
 }
 
-/// Sends a message to the process with the given rank.
-pub fn send_to(rank: Rank, message: impl Message + 'static) {
-    dscale_debug!("[Access] sending to: P{rank}");
-    with_local_access(|access| access.send_to(rank, message));
+/// Sends a message to the process with the given pid.
+pub fn send_to(pid: Pid, message: impl Message + 'static) {
+    dscale_debug!("[Access] sending to: P{pid}");
+    with_local_access(|access| access.send_to(pid, message));
 }
 
 /// Sends a message to a randomly chosen process from [`GLOBAL_POOL`].
@@ -158,13 +158,13 @@ pub fn send_random_from_pool(pool: &'static str, message: impl Message + 'static
     with_local_access(|access| access.send_random_from_pool(pool, message));
 }
 
-/// Returns the rank of the currently executing process.
-pub fn rank() -> Rank {
-    with_local_access(|access| access.rank())
+/// Returns the pid of the currently executing process.
+pub fn pid() -> Pid {
+    with_local_access(|access| access.pid())
 }
 
-/// Picks a random process rank from the named pool.
-pub fn choose_from_pool(pool_name: &str) -> Rank {
+/// Picks a random process pid from the named pool.
+pub fn choose_from_pool(pool_name: &str) -> Pid {
     with_local_access(|access| access.choose_from_pool(pool_name))
 }
 

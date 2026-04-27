@@ -1,15 +1,15 @@
-use crate::{Jiffies, MessagePtr, Rank, TimerId, destination::Destination};
+use crate::{Jiffies, MessagePtr, Pid, TimerId, destination::Destination};
 
 // Produces by processes
 #[derive(Clone)]
 pub(crate) enum InjestableEvents {
     NetworkEvent {
-        source: Rank,
+        source: Pid,
         destination: Destination,
         message: MessagePtr,
     },
     TimerEvent {
-        rank: Rank,
+        pid: Pid,
         id: TimerId,
         fire_after: Jiffies,
     },

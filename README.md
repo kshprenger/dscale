@@ -44,8 +44,8 @@ impl Message for MyMessage {}
 Implement `ProcessHandle` to define how your process reacts to initialization, messages, and timers.
 
 ```rust
-use dscale::{ProcessHandle, Rank, MessagePtr, TimerId, Jiffies};
-use dscale::{broadcast, send_to, schedule_timer_after, rank, dscale_debug};
+use dscale::{ProcessHandle, Pid, MessagePtr, TimerId, Jiffies};
+use dscale::{broadcast, send_to, schedule_timer_after, pid, dscale_debug};
 use dscale::global::configuration;
 
 #[derive(Default)]
@@ -53,11 +53,11 @@ struct MyProcess;
 
 impl ProcessHandle for MyProcess {
     fn on_start(&mut self) {
-        dscale_debug!("Starting process {} of {}", rank(), configuration::process_number());
+        dscale_debug!("Starting process {} of {}", pid(), configuration::process_number());
         schedule_timer_after(Jiffies(100));
     }
 
-    fn on_message(&mut self, from: Rank, message: MessagePtr) {
+    fn on_message(&mut self, from: Pid, message: MessagePtr) {
         if let Some(msg) = message.try_as_type::<MyMessage>() {
             dscale_debug!("Received message from {}: {}", from, msg.data);
         }
@@ -142,9 +142,9 @@ let mut runner = SimulationBuilder::default()
     .add_pool::<MyProcess>("Nodes", 5)
     .within_pool_latency("Nodes", Distr::Uniform(Jiffies(1), Jiffies(5)))
     .time_budget(Jiffies(1_000_000))
-    // Break the link between rank 0 and rank 1 from time 100 to 500
+    // Break the link between pid 0 and pid 1 from time 100 to 500
     .break_link(Jiffies(100), Jiffies(500), 0, 1)
-    // Isolate rank 2 (all links broken) from time 200 to 800
+    // Isolate pid 2 (all links broken) from time 200 to 800
     .isolate(Jiffies(200), Jiffies(800), 2)
     .simple()
     .build();
@@ -152,10 +152,10 @@ let mut runner = SimulationBuilder::default()
 runner.run_full_budget();
 ```
 
-| Method                                 | Description                                                        |
-| -------------------------------------- | ------------------------------------------------------------------ |
-| `break_link(start, end, rank1, rank2)` | Breaks the link between two ranks for the given time interval      |
-| `isolate(start, end, rank)`            | Isolates a rank (breaks all its links) for the given time interval |
+| Method                               | Description                                                       |
+| ------------------------------------ | ----------------------------------------------------------------- |
+| `break_link(start, end, pid1, pid2)` | Breaks the link between two pids for the given time interval      |
+| `isolate(start, end, pid)`           | Isolates a pid (breaks all its links) for the given time interval |
 
 ## Public API
 
@@ -174,8 +174,8 @@ runner.run_full_budget();
 | `vnic_bandwidth`                                     | Configures per-process network bandwidth limits for "virtual" NIC. `Bounded(usize)`: limits bandwidth (bytes per jiffy). `Unbounded`: no bandwidth limits (default) |
 | `simple`                                             | Selects single-threaded execution (default). Mutually exclusive with `parallel` — calling both panics                                                               |
 | `parallel(threads)`                                  | Selects parallel execution with the given number of worker threads. Mutually exclusive with `simple` — calling both panics                                          |
-| `break_link(start, end, rank1, rank2)`               | Breaks the link between two ranks for the given time interval. Requires `FAULT=on`. Simple mode only                                                                |
-| `isolate(start, end, rank)`                          | Isolates a rank (breaks all its links) for the given time interval. Requires `FAULT=on`. Simple mode only                                                           |
+| `break_link(start, end, pid1, pid2)`                 | Breaks the link between two pids for the given time interval. Requires `FAULT=on`. Simple mode only                                                                 |
+| `isolate(start, end, pid)`                           | Isolates a pid (breaks all its links) for the given time interval. Requires `FAULT=on`. Simple mode only                                                            |
 | `build`                                              | Finalizes configuration and returns a simulation runner                                                                                                             |
 
 **`SimulationRunner`**
@@ -206,19 +206,19 @@ runner.run_full_budget();
 
 These functions are available globally but must be called within the context of a running process step.
 
-| Function                | Description                                                            |
-| ----------------------- | ---------------------------------------------------------------------- |
-| `broadcast`             | Shortcut for `broadcast_within_pool(GLOBAL_POOL)`                      |
-| `broadcast_within_pool` | Sends a message to all processes within a named pool                   |
-| `send_to`               | Sends a message to a specific process by rank                          |
-| `send_random`           | Shortcut for `send_random_from_pool(GLOBAL_POOL)`                      |
-| `send_random_from_pool` | Sends a message to a random process within a named pool                |
-| `schedule_timer_after`  | Schedules a timer for the current process, returns a `TimerId`         |
-| `rank`                  | Returns the rank of the currently executing process (ranks start at 0) |
-| `now`                   | Returns the current simulation time                                    |
-| `list_pool`             | Returns a slice of all process ranks in a pool                         |
-| `choose_from_pool`      | Picks a random process rank from a named pool                          |
-| `global_unique_id`      | Generates a globally unique monotonic ID                               |
+| Function                | Description                                                          |
+| ----------------------- | -------------------------------------------------------------------- |
+| `broadcast`             | Shortcut for `broadcast_within_pool(GLOBAL_POOL)`                    |
+| `broadcast_within_pool` | Sends a message to all processes within a named pool                 |
+| `send_to`               | Sends a message to a specific process by pid                         |
+| `send_random`           | Shortcut for `send_random_from_pool(GLOBAL_POOL)`                    |
+| `send_random_from_pool` | Sends a message to a random process within a named pool              |
+| `schedule_timer_after`  | Schedules a timer for the current process, returns a `TimerId`       |
+| `pid`                   | Returns the pid of the currently executing process (pids start at 0) |
+| `now`                   | Returns the current simulation time                                  |
+| `list_pool`             | Returns a slice of all process pids in a pool                        |
+| `choose_from_pool`      | Picks a random process pid from a named pool                         |
+| `global_unique_id`      | Generates a globally unique monotonic ID                             |
 
 ### Configuration (`dscale::global::configuration`)
 
@@ -239,7 +239,7 @@ Thread-safe store for passing shared state, metrics, or configuration between pr
 
 ### Macros
 
-All logging macros prefix output with the current simulation time and process rank (`[Now: ... | P...]`). Controlled by the `RUST_LOG` environment variable.
+All logging macros prefix output with the current simulation time and process pid (`[Now: ... | P...]`). Controlled by the `RUST_LOG` environment variable.
 
 | Macro           | Description             |
 | --------------- | ----------------------- |

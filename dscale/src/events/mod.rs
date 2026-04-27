@@ -4,7 +4,7 @@ pub(crate) use ingest::InjestableEvents;
 
 use std::{cmp::Reverse, collections::BinaryHeap};
 
-use crate::{Jiffies, MessagePtr, Rank, TimerId};
+use crate::{Jiffies, MessagePtr, Pid, TimerId};
 
 pub(crate) enum NetworkFsm {
     KeepLatency,
@@ -13,38 +13,38 @@ pub(crate) enum NetworkFsm {
 
 pub(crate) enum Event {
     Fault(FaultEvents),
-    Handler(RankHandlerEvent),
+    Handler(PidHandlerEvent),
 }
 
 pub(crate) enum FaultEvents {
-    BreakLink { rank1: Rank, rank2: Rank },
-    RestoreLink { rank1: Rank, rank2: Rank },
-    Isolate { rank: Rank },
-    FinishIsolation { rank: Rank },
+    BreakLink { pid1: Pid, pid2: Pid },
+    RestoreLink { pid1: Pid, pid2: Pid },
+    Isolate { pid: Pid },
+    FinishIsolation { pid: Pid },
 }
 
-pub(crate) enum RankHandlerEvent {
+pub(crate) enum PidHandlerEvent {
     Start {
-        rank: Rank,
+        pid: Pid,
     },
     Network {
-        source: Rank,
-        target: Rank,
+        source: Pid,
+        target: Pid,
         message: MessagePtr,
         fsm: NetworkFsm,
     },
     Timer {
-        rank: Rank,
+        pid: Pid,
         id: TimerId,
     },
 }
 
-impl RankHandlerEvent {
-    pub(crate) fn target_rank(&self) -> Rank {
+impl PidHandlerEvent {
+    pub(crate) fn target_pid(&self) -> Pid {
         match self {
-            Self::Start { rank } => *rank,
+            Self::Start { pid } => *pid,
             Self::Network { target, .. } => *target,
-            Self::Timer { rank, .. } => *rank,
+            Self::Timer { pid, .. } => *pid,
         }
     }
 }

@@ -1,8 +1,8 @@
 use crate::{MessagePtr, timer::TimerId};
 
-/// Unique identifier for a process within the simulation. Ranks are assigned
+/// Unique identifier for a process within the simulation. Pids are assigned
 /// sequentially starting from 0 in the order pools are added.
-pub type Rank = usize;
+pub type Pid = usize;
 
 /// Core trait for defining process behavior in the simulation.
 ///
@@ -14,7 +14,7 @@ pub trait ProcessHandle {
     fn on_start(&mut self);
 
     /// Called when a message arrives from another process.
-    fn on_message(&mut self, from: Rank, message: MessagePtr);
+    fn on_message(&mut self, from: Pid, message: MessagePtr);
 
     /// Called when a previously scheduled timer fires.
     fn on_timer(&mut self, id: TimerId);
@@ -25,7 +25,7 @@ impl<T: ProcessHandle + ?Sized> ProcessHandle for Box<T> {
         (**self).on_start()
     }
 
-    fn on_message(&mut self, from: Rank, message: MessagePtr) {
+    fn on_message(&mut self, from: Pid, message: MessagePtr) {
         (**self).on_message(from, message)
     }
 

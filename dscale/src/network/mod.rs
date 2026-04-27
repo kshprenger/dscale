@@ -7,10 +7,10 @@ pub use bandwidth::BandwidthConfig;
 
 use crate::GLOBAL_POOL;
 use crate::Jiffies;
-use crate::Rank;
+use crate::Pid;
 use crate::events::Event;
 use crate::events::NetworkFsm;
-use crate::events::RankHandlerEvent;
+use crate::events::PidHandlerEvent;
 use crate::events::TimedEvent;
 use crate::network::bandwidth::Bandwidth;
 use crate::network::latency::Latency;
@@ -20,7 +20,7 @@ use crate::topology::Topology;
 
 pub(crate) enum NetworkDecision {
     Keep(TimedEvent),
-    Ready(RankHandlerEvent),
+    Ready(PidHandlerEvent),
 }
 
 pub(crate) struct Network {
@@ -42,7 +42,7 @@ impl Network {
 }
 
 impl Network {
-    pub(crate) fn compute_latency(&mut self, source: Rank, target: Rank) -> Jiffies {
+    pub(crate) fn compute_latency(&mut self, source: Pid, target: Pid) -> Jiffies {
         self.latency.random_latency(source, target)
     }
 }
@@ -51,10 +51,10 @@ impl Network {
     pub(crate) fn decide(
         &mut self,
         invocation_time: Jiffies,
-        mut event: RankHandlerEvent,
+        mut event: PidHandlerEvent,
     ) -> NetworkDecision {
         match &mut event {
-            RankHandlerEvent::Network {
+            PidHandlerEvent::Network {
                 target,
                 message,
                 fsm,

@@ -3,7 +3,7 @@ use std::sync::{
     atomic::{AtomicPtr, Ordering},
 };
 
-use crate::{Rank, topology::Topology};
+use crate::{Pid, topology::Topology};
 
 static SHARED_ACCESS: AtomicPtr<SharedAccess> = AtomicPtr::new(std::ptr::null_mut());
 
@@ -35,8 +35,8 @@ impl SharedAccess {
     }
 }
 
-/// Returns a slice of all process ranks in the named pool.
-pub fn list_pool(pool_name: &str) -> &'static [Rank] {
+/// Returns a slice of all process pids in the named pool.
+pub fn list_pool(pool_name: &str) -> &'static [Pid] {
     shared().topology.list_pool(pool_name)
 }
 

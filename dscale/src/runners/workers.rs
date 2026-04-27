@@ -1,6 +1,6 @@
 use crate::{
-    ProcessHandle, Rank,
-    events::RankHandlerEvent,
+    ProcessHandle, Pid,
+    events::PidHandlerEvent,
     global::{
         configuration::setup_local_configuration,
         local_access::{self, setup_local_access},
@@ -16,8 +16,8 @@ use std::thread::{self, JoinHandle};
 
 pub(crate) struct WorkItem {
     pub task_id: TaskId,
-    pub proc_idx: usize,
-    pub event: RankHandlerEvent,
+    pub pidx: usize,
+    pub event: PidHandlerEvent,
 }
 
 struct ThreadHandle {
@@ -64,21 +64,21 @@ impl Workers {
 
                     while let Ok(WorkItem {
                         task_id,
-                        proc_idx,
+                        pidx,
                         event,
                     }) = work_rx.recv()
                     {
-                        let (global_id, ref mut proc) = owned_procs[proc_idx];
-                        let rank = global_id as Rank;
+                        let (global_id, ref mut proc) = owned_procs[pidx];
+                        let pid = global_id as Pid;
 
-                        local_access::prepare_task(task_id, rank);
+                        local_access::prepare_task(task_id, pid);
 
                         match event {
-                            RankHandlerEvent::Start { .. } => proc.on_start(),
-                            RankHandlerEvent::Network {
+                            PidHandlerEvent::Start { .. } => proc.on_start(),
+                            PidHandlerEvent::Network {
                                 source, message, ..
                             } => proc.on_message(source, message),
-                            RankHandlerEvent::Timer { id, .. } => proc.on_timer(id),
+                            PidHandlerEvent::Timer { id, .. } => proc.on_timer(id),
                         }
 
                         local_access::done();
@@ -100,18 +100,18 @@ impl Workers {
         self.num_procs
     }
 
-    pub(crate) fn spawn_event(&self, task_id: TaskId, event: RankHandlerEvent) {
-        let global_proc_id = event.target_rank();
+    pub(crate) fn spawn_event(&self, task_id: TaskId, event: PidHandlerEvent) {
+        let global_pid = event.target_pid();
         let threads_number = self.threads.len();
 
-        let thread_idx = global_proc_id % threads_number;
-        let proc_idx = global_proc_id / threads_number;
+        let thread_idx = global_pid % threads_number;
+        let pidx = global_pid / threads_number;
 
         self.threads[thread_idx]
             .tx
             .send(WorkItem {
                 task_id,
-                proc_idx,
+                pidx,
                 event,
             })
             .expect("worker thread has exited unexpectedly");

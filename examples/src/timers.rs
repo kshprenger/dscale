@@ -33,12 +33,12 @@ impl ProcessHandle for LazyPingPong {
             timer_id
         );
 
-        if rank() == 0 {
+        if pid() == 0 {
             send_to(1, LazyPingPongMessage::Ping);
         }
     }
 
-    fn on_message(&mut self, from: Rank, message: MessagePtr) {
+    fn on_message(&mut self, from: Pid, message: MessagePtr) {
         let m = message.as_type::<LazyPingPongMessage>();
 
         match m {
@@ -76,7 +76,7 @@ impl ProcessHandle for LazyPingPong {
         }
 
         dscale_debug!("Delayed response timer fired - sending DelayedPong");
-        if rank() == 1 {
+        if pid() == 1 {
             send_to(0, LazyPingPongMessage::DelayedPong);
         }
     }

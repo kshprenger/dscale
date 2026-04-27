@@ -1,4 +1,4 @@
-use crate::{MessagePtr, Rank, jiffy::Jiffies};
+use crate::{MessagePtr, Pid, jiffy::Jiffies};
 
 /// Per-process NIC bandwidth configuration.
 #[derive(Clone, Copy, Default)]
@@ -32,7 +32,7 @@ impl Bandwidth {
     pub(crate) fn try_pass(
         &mut self,
         message: &MessagePtr,
-        target: Rank,
+        target: Pid,
         now: Jiffies,
     ) -> Option<Jiffies> {
         if self.bandwidth == usize::MAX {
@@ -52,7 +52,7 @@ impl Bandwidth {
         None
     }
 
-    pub(crate) fn add_passed(&mut self, how_much: usize, target: Rank) {
+    pub(crate) fn add_passed(&mut self, how_much: usize, target: Pid) {
         self.total_pased[target] += how_much
     }
 }

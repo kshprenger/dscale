@@ -17,6 +17,6 @@ fn main() {
     assert_eq!(status.steps(), 100);
     assert_eq!(status, RunStatus::Completed { steps: 100 });
     // 100 steps = 10 on_start + 90 on_message
-    // Only rank 0's on_start calls pass_next, plus all 90 on_message calls = 91 passes
+    // Only pid 0's on_start calls pass_next, plus all 90 on_message calls = 91 passes
     assert_eq!(kv::get::<usize>("passes"), 91);
 }

@@ -12,12 +12,12 @@ pub struct BroadcastProcess {}
 
 impl ProcessHandle for BroadcastProcess {
     fn on_start(&mut self) {
-        if rank() == 0 {
+        if pid() == 0 {
             schedule_timer_after(Jiffies(100));
         }
     }
 
-    fn on_message(&mut self, from: Rank, message: MessagePtr) {
+    fn on_message(&mut self, from: Pid, message: MessagePtr) {
         let msg = message.as_type::<BroadcastMessage>();
         dscale_debug!("Received broadcast from {}: data={}", from, msg.data);
 

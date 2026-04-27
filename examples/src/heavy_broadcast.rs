@@ -24,13 +24,13 @@ impl ProcessHandle for HeavyProcess {
         schedule_timer_after(Jiffies(100));
     }
 
-    fn on_message(&mut self, _from: Rank, message: MessagePtr) {
+    fn on_message(&mut self, _from: Pid, message: MessagePtr) {
         let msg = message.as_type::<HeavyMessage>();
         let _ = busy_work(msg.nonce);
     }
 
     fn on_timer(&mut self, _id: TimerId) {
-        let nonce = busy_work(rank() as u64);
+        let nonce = busy_work(pid() as u64);
         broadcast(HeavyMessage { nonce });
         schedule_timer_after(Jiffies(100));
     }

@@ -3,7 +3,7 @@ use std::{cmp::Reverse, collections::VecDeque};
 use crossbeam_channel::RecvError;
 
 use crate::{
-    events::{Event, RankHandlerEvent},
+    events::{Event, PidHandlerEvent},
     global_unique_id,
     jiffy::Jiffies,
     runners::{
@@ -24,7 +24,7 @@ pub(crate) struct ScalableRunner {
     busy: Vec<bool>,
     // Per-process queue of tasks within the window but deferred because the process is busy.
     // Keeps sequential order per process within window
-    waiting: Vec<VecDeque<(TaskId, RankHandlerEvent)>>,
+    waiting: Vec<VecDeque<(TaskId, PidHandlerEvent)>>,
 }
 
 impl ScalableRunner {
@@ -43,20 +43,20 @@ impl ScalableRunner {
 
     fn ensure_started(&mut self) {
         if self.core.mark_started() {
-            for rank in 0..self.workers.num_procs() {
+            for pid in 0..self.workers.num_procs() {
                 let task_id = (Jiffies(0), global_unique_id());
-                self.schedule(task_id, RankHandlerEvent::Start { rank });
+                self.schedule(task_id, PidHandlerEvent::Start { pid });
             }
         }
     }
 
-    fn schedule(&mut self, task_id: TaskId, event: RankHandlerEvent) {
+    fn schedule(&mut self, task_id: TaskId, event: PidHandlerEvent) {
         self.on_execution.push(Reverse(task_id));
-        let rank = event.target_rank();
-        if self.busy[rank] {
-            self.waiting[rank].push_back((task_id, event));
+        let pid = event.target_pid();
+        if self.busy[pid] {
+            self.waiting[pid].push_back((task_id, event));
         } else {
-            self.busy[rank] = true;
+            self.busy[pid] = true;
             self.workers.spawn_event(task_id, event);
         }
     }
@@ -137,14 +137,14 @@ impl ScalableRunner {
     }
 
     fn ingest(&mut self, task_result: TaskResult) {
-        let rank = task_result.rank;
+        let pid = task_result.pid;
         self.core.resolve_events(task_result.events);
         self.done.push(Reverse(task_result.id));
 
-        if let Some((waiting_id, waiting_event)) = self.waiting[rank].pop_front() {
+        if let Some((waiting_id, waiting_event)) = self.waiting[pid].pop_front() {
             self.workers.spawn_event(waiting_id, waiting_event);
         } else {
-            self.busy[rank] = false;
+            self.busy[pid] = false;
         }
     }
 
@@ -200,7 +200,7 @@ impl ScalableRunner {
                 }
                 Event::Handler(event) => {
                     let task_id = (t, global_unique_id());
-                    if let Some(event) = self.core.handle_rank_handler_event(t, event) {
+                    if let Some(event) = self.core.handle_pid_handler_event(t, event) {
                         self.schedule(task_id, event);
                     }
                 }
@@ -214,7 +214,7 @@ impl ScalableRunner {
         }
         while self.busy.iter().any(|&b| b) {
             match self.workers.next_result() {
-                Ok(result) => self.busy[result.rank] = false,
+                Ok(result) => self.busy[result.pid] = false,
                 Err(RecvError) => unreachable!("unexpected worker disconnection"),
             }
         }

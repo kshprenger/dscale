@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use crate::Rank;
+use crate::Pid;
 use crate::jiffy::Jiffies;
 use crate::random::Randomizer;
 use crate::topology::Topology;
@@ -18,7 +18,7 @@ impl Latency {
         }
     }
 
-    pub(crate) fn random_latency(&mut self, source: Rank, target: Rank) -> Jiffies {
+    pub(crate) fn random_latency(&mut self, source: Pid, target: Pid) -> Jiffies {
         let distribution = self.topology.get_distribution(source, target);
         Jiffies(self.randomizer.random_usize(distribution))
     }

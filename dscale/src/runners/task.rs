@@ -9,6 +9,6 @@ pub(super) type TaskIndex = BinaryHeap<Reverse<TaskId>>;
 
 pub(crate) struct TaskResult {
     pub(crate) id: TaskId,
-    pub(crate) rank: usize,
+    pub(crate) pid: usize,
     pub(crate) events: InjestableEventBatch,
 }

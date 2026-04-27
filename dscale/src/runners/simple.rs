@@ -2,7 +2,7 @@ use std::cmp::Reverse;
 
 use crate::{
     Jiffies, ProcessHandle,
-    events::{Event, RankHandlerEvent, TimedEvent},
+    events::{Event, PidHandlerEvent, TimedEvent},
     global::{
         configuration::setup_local_configuration,
         local_access::{self, setup_local_access},
@@ -34,10 +34,10 @@ impl SimpleRunner {
 
     fn ensure_started(&mut self) {
         if self.core.mark_started() {
-            for rank in 0..self.procs.len() {
+            for pid in 0..self.procs.len() {
                 self.core.event_queue.push(Reverse(TimedEvent {
                     invocation_time: Jiffies(0),
-                    event: Event::Handler(RankHandlerEvent::Start { rank }),
+                    event: Event::Handler(PidHandlerEvent::Start { pid }),
                 }));
             }
         }
@@ -77,7 +77,7 @@ impl SimpleRunner {
             Event::Handler(event) => {
                 if let Some(ready) = self
                     .core
-                    .handle_rank_handler_event(timed_event.invocation_time, event)
+                    .handle_pid_handler_event(timed_event.invocation_time, event)
                 {
                     self.dispatch(ready);
                     1
@@ -88,13 +88,13 @@ impl SimpleRunner {
         }
     }
 
-    fn dispatch(&mut self, event: RankHandlerEvent) {
-        local_access::prepare(event.target_rank(), self.core.clock.now());
+    fn dispatch(&mut self, event: PidHandlerEvent) {
+        local_access::prepare(event.target_pid(), self.core.clock.now());
         match event {
-            RankHandlerEvent::Start { rank } => {
-                self.procs[rank].on_start();
+            PidHandlerEvent::Start { pid } => {
+                self.procs[pid].on_start();
             }
-            RankHandlerEvent::Network {
+            PidHandlerEvent::Network {
                 source,
                 target,
                 message,
@@ -102,8 +102,8 @@ impl SimpleRunner {
             } => {
                 self.procs[target].on_message(source, message);
             }
-            RankHandlerEvent::Timer { rank, id } => {
-                self.procs[rank].on_timer(id);
+            PidHandlerEvent::Timer { pid, id } => {
+                self.procs[pid].on_timer(id);
             }
         }
         self.core.resolve_events(local_access::take_events());

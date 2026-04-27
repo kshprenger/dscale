@@ -13,17 +13,17 @@ pub struct Ring {}
 
 fn pass_next() {
     kv::modify::<usize>("passes", |p| *p += 1);
-    send_to((rank() + 1) % process_number(), RingMessage {});
+    send_to((pid() + 1) % process_number(), RingMessage {});
 }
 
 impl ProcessHandle for Ring {
     fn on_start(&mut self) {
-        if rank() == 0 {
+        if pid() == 0 {
             pass_next();
         }
     }
 
-    fn on_message(&mut self, _from: Rank, _message: MessagePtr) {
+    fn on_message(&mut self, _from: Pid, _message: MessagePtr) {
         pass_next();
     }
 

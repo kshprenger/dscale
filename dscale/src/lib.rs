@@ -33,7 +33,7 @@ pub use message::Message;
 pub use message::MessagePtr;
 
 pub use process_handle::ProcessHandle;
-pub use process_handle::Rank;
+pub use process_handle::Pid;
 
 pub use simulation_builder::SimulationBuilder;
 
@@ -43,7 +43,7 @@ pub use global::choose_from_pool;
 pub use global::global_unique_id;
 pub use global::list_pool;
 pub use global::now;
-pub use global::rank;
+pub use global::pid;
 pub use global::schedule_timer_after;
 pub use global::send_random;
 pub use global::send_random_from_pool;

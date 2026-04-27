@@ -1,10 +1,10 @@
-/// Logs at the given level, prefixed with simulation time and process rank.
+/// Logs at the given level, prefixed with simulation time and process pid.
 /// Controlled by the `RUST_LOG` environment variable.
 #[doc(hidden)]
 #[macro_export]
 macro_rules! dscale_log {
     ($level:ident, $($arg:tt)+) => {
-        log::$level!("[Now: {} | P{}] {}", now(), rank(), format_args!($($arg)+));
+        log::$level!("[Now: {} | P{}] {}", now(), pid(), format_args!($($arg)+));
     }
 }
 
