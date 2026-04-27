@@ -115,7 +115,7 @@ runner.run_full_budget();
 When is parallel mode efficient?
 
 1. A lot of simulated processes (at least 200-300)
-2. on_message execution takes most of simulation time
+2. on_message execution takes most of the simulation time
 3. Independent work inside on_message (not so much synchronization)
 
 > [!CAUTION]
@@ -176,15 +176,16 @@ runner.run_full_budget();
 | `parallel(threads)`                                  | Selects parallel execution with the given number of worker threads. Mutually exclusive with `simple` — calling both panics                                          |
 | `break_link(start, end, pid1, pid2)`                 | Breaks the link between two pids for the given time interval. Requires `FAULT=on`. Simple mode only                                                                 |
 | `isolate(start, end, pid)`                           | Isolates a pid (breaks all its links) for the given time interval. Requires `FAULT=on`. Simple mode only                                                            |
+| `name`                                               | Gives simulation instance the name                                                                                                                                  |
 | `build`                                              | Finalizes configuration and returns a simulation runner                                                                                                             |
 
 **`SimulationRunner`**
 
-| Method            | Description                                                                                             |
-| ----------------- | ------------------------------------------------------------------------------------------------------- |
-| `run_full_budget` | Runs the simulation until the time budget is exhausted                                                  |
-| `run_steps`       | Runs the simulation until it performs the requested number of steps or the global budget is exhausted   |
-| `run_sub_budget`  | Runs the simulation until the sub-budget starting from current timepoint or global budget are exhausted |
+| Method            | Description                                                                                              |
+| ----------------- | -------------------------------------------------------------------------------------------------------- |
+| `run_full_budget` | Runs the simulation until the time budget is exhausted                                                   |
+| `run_steps`       | Runs the simulation until it performs the requested number of steps or the global budget is exhausted    |
+| `run_sub_budget`  | Runs the simulation until the sub-budget starting from current time point or global budget are exhausted |
 
 ### Network Topology
 
@@ -216,7 +217,7 @@ These functions are available globally but must be called within the context of 
 | `schedule_timer_after`  | Schedules a timer for the current process, returns a `TimerId`       |
 | `pid`                   | Returns the pid of the currently executing process (pids start at 0) |
 | `now`                   | Returns the current simulation time                                  |
-| `list_pool`             | Returns a slice of all process pids in a pool                        |
+| `list_pool`             | Returns a slice of all processes pids in a pool                      |
 | `choose_from_pool`      | Picks a random process pid from a named pool                         |
 | `global_unique_id`      | Generates a globally unique monotonic ID                             |
 
