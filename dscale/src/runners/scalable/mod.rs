@@ -143,7 +143,7 @@ impl ScalableRunner {
     fn ingest(&mut self, task_result: TaskResult) {
         let pid = task_result.pid;
         self.core.resolve_events(task_result.events);
-        self.on_execution.remove(&Reverse(task_result.id));
+        self.on_execution.remove(Reverse(task_result.id));
 
         if let Some((waiting_id, waiting_event)) = self.waiting[pid].pop_front() {
             self.workers.spawn_event(waiting_id, waiting_event);

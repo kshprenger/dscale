@@ -19,8 +19,8 @@ impl<T: Ord + Hash + Eq + Clone> LazyHeap<T> {
         self.heap.push(item);
     }
 
-    pub fn remove(&mut self, item: &T) {
-        *self.tombstones.entry(item.clone()).or_insert(());
+    pub fn remove(&mut self, item: T) {
+        self.tombstones.insert(item, ());
     }
 
     pub fn peek(&mut self) -> Option<&T> {
