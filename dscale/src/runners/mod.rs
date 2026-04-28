@@ -3,9 +3,6 @@ pub(crate) mod common;
 mod fault;
 pub(crate) mod scalable;
 pub(crate) mod simple;
-pub(super) mod task;
-pub(crate) mod threads;
-pub(crate) mod workers;
 
 use crate::jiffy::Jiffies;
 

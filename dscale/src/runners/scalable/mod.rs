@@ -1,3 +1,11 @@
+mod lazy_heap;
+pub(crate) mod task;
+mod threads;
+mod workers;
+
+pub use threads::Threads;
+pub(crate) use workers::Workers;
+
 use std::{cmp::Reverse, collections::VecDeque};
 
 use crossbeam_channel::RecvError;
@@ -9,8 +17,7 @@ use crate::{
     runners::{
         RunStatus, SimulationRunner,
         common::RunnerCore,
-        task::{TaskId, TaskIndex, TaskResult},
-        workers::Workers,
+        scalable::task::{TaskId, TaskIndex, TaskResult},
     },
 };
 
@@ -19,7 +26,6 @@ pub(crate) struct ScalableRunner {
     workers: Workers,
     window_delta: Jiffies,
     on_execution: TaskIndex,
-    done: TaskIndex,
     // Whether a process currently has a task executing in the thread pool.
     busy: Vec<bool>,
     // Per-process queue of tasks within the window but deferred because the process is busy.
@@ -35,7 +41,6 @@ impl ScalableRunner {
             workers,
             window_delta: safe_window,
             on_execution: TaskIndex::new(),
-            done: TaskIndex::new(),
             busy: vec![false; num_procs],
             waiting: (0..num_procs).map(|_| VecDeque::new()).collect(),
         }
@@ -126,7 +131,6 @@ impl ScalableRunner {
                         }
                     }
 
-                    self.adjust_task_index();
                     self.try_advance();
                 }
                 Err(RecvError) => {
@@ -139,23 +143,12 @@ impl ScalableRunner {
     fn ingest(&mut self, task_result: TaskResult) {
         let pid = task_result.pid;
         self.core.resolve_events(task_result.events);
-        self.done.push(Reverse(task_result.id));
+        self.on_execution.remove(&Reverse(task_result.id));
 
         if let Some((waiting_id, waiting_event)) = self.waiting[pid].pop_front() {
             self.workers.spawn_event(waiting_id, waiting_event);
         } else {
             self.busy[pid] = false;
-        }
-    }
-
-    fn adjust_task_index(&mut self) {
-        while let (Some(d), Some(e)) = (self.done.peek(), self.on_execution.peek()) {
-            if d == e {
-                self.done.pop();
-                self.on_execution.pop();
-            } else {
-                break;
-            }
         }
     }
 

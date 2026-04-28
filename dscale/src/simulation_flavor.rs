@@ -1,4 +1,4 @@
-use crate::runners::threads::Threads;
+use crate::Threads;
 
 #[derive(Default)]
 pub(crate) enum SimulationFlavor {

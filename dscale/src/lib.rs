@@ -32,8 +32,8 @@ mod topology;
 pub use message::Message;
 pub use message::MessagePtr;
 
-pub use process_handle::ProcessHandle;
 pub use process_handle::Pid;
+pub use process_handle::ProcessHandle;
 
 pub use simulation_builder::SimulationBuilder;
 
@@ -58,5 +58,5 @@ pub use random::Distr;
 pub use jiffy::Jiffies;
 pub use runners::RunStatus;
 pub use runners::SimulationRunner;
-pub use runners::threads::Threads;
+pub use runners::scalable::Threads;
 pub use timer::TimerId;

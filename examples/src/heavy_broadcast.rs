@@ -13,7 +13,7 @@ pub struct HeavyProcess {}
 /// Simulate CPU-heavy work per step (e.g. signature verification, hashing).
 fn busy_work(nonce: u64) -> u64 {
     let mut hash = nonce;
-    for _ in 0..1000 {
+    for _ in 0..1000_000 {
         hash = std::hint::black_box(hash.wrapping_mul(6364136223846793005).wrapping_add(1));
     }
     hash

@@ -4,7 +4,7 @@ use crate::{
     global::local_access::{self, setup_local_access},
     process_handle::ProcessHandlePtr,
     random::Seed,
-    runners::{
+    runners::scalable::{
         task::{TaskId, TaskResult},
         threads::Threads,
     },
@@ -51,7 +51,7 @@ impl Workers {
                 let result_tx = result_tx.clone();
 
                 let join = thread::spawn(move || {
-                    setup_local_access(seed, result_tx);
+                    setup_local_access(seed, Some(result_tx));
 
                     while let Ok(WorkItem {
                         task_id,

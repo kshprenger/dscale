@@ -7,7 +7,7 @@ use smallvec::SmallVec;
 use crate::destination::Destination;
 use crate::events::InjestableEvents;
 use crate::random::{Randomizer, Seed};
-use crate::runners::task::{TaskId, TaskResult};
+use crate::runners::scalable::task::{TaskId, TaskResult};
 use crate::{MessagePtr, global_unique_id};
 
 use crate::{Message, Pid, dscale_debug, jiffy::Jiffies, timer::TimerId, topology::GLOBAL_POOL};
@@ -24,10 +24,10 @@ fn with_local_access<R>(f: impl FnOnce(&mut LocalAccess) -> R) -> R {
     LOCAL_ACCESS.with(|cell| f(&mut cell.borrow_mut()))
 }
 
-pub(crate) fn setup_local_access(seed: Seed, coordinator: Sender<TaskResult>) {
+pub(crate) fn setup_local_access(seed: Seed, coordinator: Option<Sender<TaskResult>>) {
     with_local_access(|access| {
         access.random = Randomizer::new(seed);
-        access.coordinator = Some(coordinator)
+        access.coordinator = coordinator
     });
 }
 

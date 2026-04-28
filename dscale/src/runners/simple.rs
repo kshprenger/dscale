@@ -1,7 +1,12 @@
 use std::cmp::Reverse;
 
 use crate::{
-    Jiffies, ProcessHandle, events::{Event, PidHandlerEvent, TimedEvent}, global::local_access::{self, setup_local_access}, process_handle::ProcessHandlePtr, random::Seed, runners::{RunStatus, SimulationRunner, common::RunnerCore, task::TaskResult}
+    Jiffies, ProcessHandle,
+    events::{Event, PidHandlerEvent, TimedEvent},
+    global::local_access::{self, setup_local_access},
+    process_handle::ProcessHandlePtr,
+    random::Seed,
+    runners::{RunStatus, SimulationRunner, common::RunnerCore},
 };
 
 pub(crate) struct SimpleRunner {
@@ -10,13 +15,8 @@ pub(crate) struct SimpleRunner {
 }
 
 impl SimpleRunner {
-    pub(crate) fn new(
-        core: RunnerCore,
-        procs: Vec<ProcessHandlePtr>,
-        seed: Seed,
-    ) -> Self {
-        let (tx, _rx) = crossbeam_channel::unbounded::<TaskResult>();
-        setup_local_access(seed, tx);
+    pub(crate) fn new(core: RunnerCore, procs: Vec<ProcessHandlePtr>, seed: Seed) -> Self {
+        setup_local_access(seed, None);
         Self { core, procs }
     }
 

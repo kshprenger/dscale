@@ -4,7 +4,7 @@ use dscale::*;
 use examples::heavy_broadcast::HeavyProcess;
 
 fn main() {
-    let num_procs = 50;
+    let num_procs = 200;
 
     let base_sim = || {
         SimulationBuilder::default()
@@ -15,7 +15,7 @@ fn main() {
             .seed(42)
     };
 
-    let k_steps = 100_000;
+    let k_steps = 50_000;
 
     let mut det = base_sim().simple().build();
     let start = Instant::now();

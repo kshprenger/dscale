@@ -4,7 +4,7 @@ use std::{
 };
 
 /// The simulation time unit. One jiffy is the smallest discrete time step.
-#[derive(PartialEq, PartialOrd, Ord, Eq, Copy, Clone, Default)]
+#[derive(PartialEq, PartialOrd, Ord, Eq, Copy, Clone, Default, Hash)]
 pub struct Jiffies(pub usize);
 
 impl Add for Jiffies {

@@ -2,7 +2,9 @@ use std::collections::{HashMap, HashSet};
 
 use std::cmp::Reverse;
 
+use crate::Threads;
 use crate::process_handle::ProcessHandlePtr;
+use crate::runners::scalable::Workers;
 use crate::{
     Pid, ProcessHandle,
     events::{Event, FaultEvents, TimedEvent},
@@ -12,7 +14,6 @@ use crate::{
     random::{Distr, Seed},
     runners::{
         SimulationRunner, common::RunnerCore, scalable::ScalableRunner, simple::SimpleRunner,
-        threads::Threads, workers::Workers,
     },
     simulation_flavor::SimulationFlavor,
     topology::{GLOBAL_POOL, LatencyTopology, PoolListing, Topology},
