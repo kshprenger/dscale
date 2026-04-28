@@ -40,7 +40,7 @@ impl ScalableRunner {
             core,
             workers,
             window_delta: safe_window,
-            on_execution: TaskIndex::new(),
+            on_execution: TaskIndex::new(4 * num_procs),
             busy: vec![false; num_procs],
             waiting: (0..num_procs).map(|_| VecDeque::new()).collect(),
         }
