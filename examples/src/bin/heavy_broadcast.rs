@@ -25,7 +25,7 @@ fn main() {
 
     println!("sequential: {:?}", det_elapsed,);
 
-    let mut par = base_sim().parallel_sched(Threads::All).build();
+    let mut par = base_sim().parallel_sched(Threads::MatchCores).build();
     let start = Instant::now();
     par.run_steps(k_steps);
     let par_elapsed = start.elapsed();
