@@ -12,9 +12,7 @@ use crate::{
     jiffy::Jiffies,
     network::{BandwidthConfig, Network},
     random::{Distr, Seed},
-    runners::{
-        SimulationRunner, common::RunnerCore, scalable::ScalableRunner, simple::SimpleRunner,
-    },
+    runners::{SimulationRunner, common::RunnerCore, scalable::ScalableRunner, seq::SeqRunner},
     simulation_flavor::SimulationFlavor,
     topology::{GLOBAL_POOL, LatencyTopology, PoolListing, Topology},
 };
@@ -168,20 +166,20 @@ impl SimulationBuilder {
     }
 
     /// Selects single-threaded execution mode (default).
-    pub fn simple(mut self) -> Self {
+    pub fn seq_sched(mut self) -> Self {
         assert!(
             self.flavor.is_none(),
-            "Execution mode already set; cannot call both simple() and parallel()"
+            "Execution mode already set; cannot call both seq_sched() and parallel_sched()"
         );
-        self.flavor = Some(SimulationFlavor::Simple);
+        self.flavor = Some(SimulationFlavor::Seq);
         self
     }
 
     /// Selects parallel execution mode using the given number of worker threads.
-    pub fn parallel(mut self, threads: Threads) -> Self {
+    pub fn parallel_sched(mut self, threads: Threads) -> Self {
         assert!(
             self.flavor.is_none(),
-            "Execution mode already set; cannot call both simple() and parallel()"
+            "Execution mode already set; cannot call both seq_sched() and parallel_sched()"
         );
         self.flavor = Some(SimulationFlavor::Parallel(threads));
         self
@@ -287,8 +285,8 @@ impl SimulationBuilder {
         let runner_core = RunnerCore::new(network, self.time_budget, procs.len());
 
         match self.flavor.unwrap_or_default() {
-            SimulationFlavor::Simple => {
-                let mut runner = SimpleRunner::new(runner_core, procs, self.seed);
+            SimulationFlavor::Seq => {
+                let mut runner = SeqRunner::new(runner_core, procs, self.seed);
                 runner.seed_events(self.fault_events);
                 Box::new(runner)
             }

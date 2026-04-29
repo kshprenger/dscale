@@ -7,7 +7,7 @@ fn main() {
         .vnic_bandwidth(BandwidthConfig::Unbounded)
         .within_pool_latency("RingPool", Distr::Uniform(Jiffies(1), Jiffies(10)))
         .time_budget(Jiffies(1_000_000))
-        .simple()
+        .seq_sched()
         .seed(42)
         .build();
 

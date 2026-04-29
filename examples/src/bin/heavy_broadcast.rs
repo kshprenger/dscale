@@ -17,15 +17,15 @@ fn main() {
 
     let k_steps = 50_000;
 
-    let mut det = base_sim().simple().build();
+    let mut det = base_sim().seq_sched().build();
     let start = Instant::now();
     det.run_steps(k_steps);
     let det_elapsed = start.elapsed();
     drop(det);
 
-    println!("Simple: {:?}", det_elapsed,);
+    println!("sequential: {:?}", det_elapsed,);
 
-    let mut par = base_sim().parallel(Threads::All).build();
+    let mut par = base_sim().parallel_sched(Threads::All).build();
     let start = Instant::now();
     par.run_steps(k_steps);
     let par_elapsed = start.elapsed();

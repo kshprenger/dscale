@@ -14,7 +14,7 @@ fn main() {
         .seed(123)
         // Isolate broadcaster
         .isolate(Jiffies(0), Jiffies(9000), 0)
-        .simple()
+        .seq_sched()
         .build();
 
     let start = Instant::now();

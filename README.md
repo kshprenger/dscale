@@ -90,7 +90,7 @@ fn main() {
         })
         .vnic_bandwidth(BandwidthConfig::Bounded(1000)) // 1000 bytes per Jiffy
         .time_budget(Jiffies(1_000_000))
-        .simple()
+        .seq_sched()
         .build();
 
     runner.run_full_budget();
@@ -119,7 +119,7 @@ When is parallel mode efficient?
 3. Independent work inside on_message (not so much synchronization)
 
 > [!CAUTION]
-> You can safely run only one simulation in parallel (simple or parallel), because of thread local state. Simulation lifetime is bounded to runner instance. Once it drops you can run another simulation.
+> You can safely run only one simulation in parallel (sequential or parallel), because of thread local state. Simulation lifetime is bounded to runner instance. Once it drops you can run another simulation.
 
 #### Fault Injection
 
@@ -135,7 +135,7 @@ DScale supports injecting network faults into simulations. Faults are scheduled 
 > Without `FAULT=on`, all fault-related events will not do anything.
 
 > [!CAUTION]
-> Fault injection is only supported in single-threaded (`simple`) mode. Using faults with `parallel` mode will panic at build time.
+> Fault injection is only supported in single-threaded (`sequential`) mode. Using faults with `parallel` mode will panic at build time.
 
 ```rust
 let mut runner = SimulationBuilder::default()
@@ -146,7 +146,7 @@ let mut runner = SimulationBuilder::default()
     .break_link(Jiffies(100), Jiffies(500), 0, 1)
     // Isolate pid 2 (all links broken) from time 200 to 800
     .isolate(Jiffies(200), Jiffies(800), 2)
-    .simple()
+    .seq_sched()
     .build();
 
 runner.run_full_budget();
@@ -172,10 +172,10 @@ runner.run_full_budget();
 | `within_pool_latency(pool, distribution)`            | Configures latency between processes within a pool                                                                                                                  |
 | `between_pool_latency(pool_a, pool_b, distribution)` | Configures latency between two pools (symmetric). Every pool pair must have latency configured before calling `build`                                               |
 | `vnic_bandwidth`                                     | Configures per-process network bandwidth limits for "virtual" NIC. `Bounded(usize)`: limits bandwidth (bytes per jiffy). `Unbounded`: no bandwidth limits (default) |
-| `simple`                                             | Selects single-threaded execution (default). Mutually exclusive with `parallel` — calling both panics                                                               |
-| `parallel(threads)`                                  | Selects parallel execution with the given number of worker threads. Mutually exclusive with `simple` — calling both panics                                          |
-| `break_link(start, end, pid1, pid2)`                 | Breaks the link between two pids for the given time interval. Requires `FAULT=on`. Simple mode only                                                                 |
-| `isolate(start, end, pid)`                           | Isolates a pid (breaks all its links) for the given time interval. Requires `FAULT=on`. Simple mode only                                                            |
+| `sequential`                                         | Selects single-threaded execution (default). Mutually exclusive with `parallel` — calling both panics                                                               |
+| `parallel(threads)`                                  | Selects parallel execution with the given number of worker threads. Mutually exclusive with `sequential` — calling both panics                                      |
+| `break_link(start, end, pid1, pid2)`                 | Breaks the link between two pids for the given time interval. Requires `FAULT=on`. sequential mode only                                                             |
+| `isolate(start, end, pid)`                           | Isolates a pid (breaks all its links) for the given time interval. Requires `FAULT=on`. sequential mode only                                                        |
 | `name`                                               | Gives simulation instance the name                                                                                                                                  |
 | `build`                                              | Finalizes configuration and returns a simulation runner                                                                                                             |
 
@@ -268,12 +268,11 @@ All logging macros prefix output with the current simulation time and process pi
 
 DScale output is controlled via the `RUST_LOG` environment variable.
 
-- **`RUST_LOG=info`**: Shows high-level simulation status.
-- **`RUST_LOG=[some_level]`**: Enables all `dscale_[level < some_level]!` macros output.
+- **`RUST_LOG=[some_level]`**: Enables all `dscale_[level <= some_level]!` macros output.
 - **`RUST_LOG=full::path::to::your::file::or::crate=[level],another::path=[level]`**: Filter events only for your specific file or crate.
 
 > [!WARNING]  
-> `RUST_LOG=[level > info]` and path-level debug filters only work without the `--release` flag.
+> `RUST_LOG=[level >= info]` and path-level debug filters only work without the `--release` flag.
 
 ## Examples
 

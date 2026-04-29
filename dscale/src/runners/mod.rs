@@ -2,7 +2,7 @@ mod clock;
 pub(crate) mod common;
 mod fault;
 pub(crate) mod scalable;
-pub(crate) mod simple;
+pub(crate) mod seq;
 
 use crate::jiffy::Jiffies;
 

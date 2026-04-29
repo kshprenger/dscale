@@ -15,7 +15,7 @@ fn main() {
         // Split ring
         // only 2 passes succeess (3 send in total)
         .break_link(Jiffies(0), Jiffies(1000), 2, 3)
-        .simple()
+        .seq_sched()
         .build();
 
     kv::set::<usize>("passes", 0);

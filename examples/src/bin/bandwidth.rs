@@ -67,7 +67,7 @@ fn run_bounded() -> usize {
             Distr::Uniform(Jiffies(10), Jiffies(10)),
         )
         .time_budget(Jiffies(10_000))
-        .simple()
+        .seq_sched()
         .seed(42)
         .build();
 

@@ -9,12 +9,12 @@ use crate::{
     runners::{RunStatus, SimulationRunner, common::RunnerCore},
 };
 
-pub(crate) struct SimpleRunner {
+pub(crate) struct SeqRunner {
     core: RunnerCore,
     procs: Vec<ProcessHandlePtr>,
 }
 
-impl SimpleRunner {
+impl SeqRunner {
     pub(crate) fn new(core: RunnerCore, procs: Vec<ProcessHandlePtr>, seed: Seed) -> Self {
         setup_local_access(seed, None);
         Self { core, procs }
@@ -102,7 +102,7 @@ impl SimpleRunner {
     }
 }
 
-impl SimulationRunner for SimpleRunner {
+impl SimulationRunner for SeqRunner {
     fn run_full_budget(&mut self) -> RunStatus {
         self.run_loop(self.core.time_budget, None)
     }
