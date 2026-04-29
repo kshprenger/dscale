@@ -1,5 +1,3 @@
-use std::time::Instant;
-
 use dscale::{global::kv, *};
 use examples::ring::Ring;
 
@@ -20,13 +18,9 @@ fn main() {
 
     kv::set::<usize>("passes", 0);
 
-    let start = Instant::now();
     sim.run_full_budget();
-    let elapsed = start.elapsed();
 
     let passes = kv::get::<usize>("passes");
-
-    println!("Elapsed: {:?}. Passes: {passes}", elapsed,);
 
     assert_eq!(passes, 3)
 }

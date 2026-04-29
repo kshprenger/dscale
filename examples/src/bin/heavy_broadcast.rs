@@ -23,7 +23,7 @@ fn main() {
     let det_elapsed = start.elapsed();
     drop(det);
 
-    println!("sequential: {:?}", det_elapsed,);
+    println!("Sequential: {:?}", det_elapsed);
 
     let mut par = base_sim().parallel_sched(Threads::MatchCores).build();
     let start = Instant::now();
@@ -35,7 +35,7 @@ fn main() {
 
     let speedup = det_elapsed.as_secs_f64() / par_elapsed.as_secs_f64();
 
-    println!("\nSpeedup: {:.2}x", speedup);
+    println!("Speedup: {:.2}x", speedup);
 
     assert!(speedup > 1.0)
 }

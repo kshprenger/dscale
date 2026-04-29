@@ -1,5 +1,3 @@
-use std::time::Instant;
-
 use dscale::{global::kv, *};
 use examples::timers::LazyPingPong;
 
@@ -16,19 +14,11 @@ fn main() {
     kv::set::<usize>("pings_received", 0);
     kv::set::<usize>("pongs_received", 0);
 
-    let start = Instant::now();
     sim.run_full_budget();
-    let elapsed = start.elapsed();
 
     let heartbeats = kv::get::<usize>("heartbeats");
     let pings = kv::get::<usize>("pings_received");
     let pongs = kv::get::<usize>("pongs_received");
-
-    println!();
-    println!("Simulation completed in: {:?}", elapsed);
-    println!("Heartbeats: {}", heartbeats);
-    println!("Pings received: {}", pings);
-    println!("Pongs received: {}", pongs);
 
     assert_eq!(pings, 5);
     assert_eq!(pongs, 5);

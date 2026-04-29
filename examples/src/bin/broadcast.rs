@@ -1,5 +1,3 @@
-use std::time::Instant;
-
 use dscale::{global::kv, *};
 use examples::broadcast::BroadcastProcess;
 
@@ -14,14 +12,9 @@ fn main() {
         .seed(123)
         .build();
 
-    let start = Instant::now();
     sim.run_full_budget();
-    let elapsed = start.elapsed();
 
     let received_count = kv::get::<usize>("broadcast_received");
-    println!(
-        "Done, elapsed: {:?}. Broadcast messages received: {}",
-        elapsed, received_count
-    );
+    println!(" Broadcast messages received: {received_count}");
     assert_eq!(received_count, 49995);
 }

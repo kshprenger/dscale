@@ -1,5 +1,3 @@
-use std::time::Instant;
-
 use dscale::{global::kv, *};
 use examples::multidc_pingpong::{PingProcess, PongProcess};
 
@@ -22,17 +20,10 @@ fn main() {
     kv::set::<usize>("pings", 0);
     kv::set::<usize>("pongs", 0);
 
-    let start = Instant::now();
     sim.run_full_budget();
-    let elapsed = start.elapsed();
 
     let pings = kv::get::<usize>("pings");
     let pongs = kv::get::<usize>("pongs");
-
-    println!(
-        "Done, elapsed: {:?}. Pings sent: {}, Pongs sent: {}",
-        elapsed, pings, pongs,
-    );
 
     assert_eq!(pings, 9981);
     assert_eq!(pongs, 9980);

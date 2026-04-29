@@ -1,86 +1,48 @@
-use std::time::Instant;
-
 use dscale::{global::kv, *};
 use examples::bandwidth::{Receiver, Sender};
 
 fn main() {
-    let unbounded_count = run_unbounded();
-    println!("Unbounded: messages received = {}\n", unbounded_count);
+    let base = || {
+        SimulationBuilder::default()
+            .add_pool::<Sender>("Senders", 1)
+            .add_pool::<Receiver>("Receivers", 1)
+            .vnic_bandwidth(BandwidthConfig::Unbounded)
+            .within_pool_latency("Senders", Distr::Uniform(Jiffies(10), Jiffies(10)))
+            .within_pool_latency("Receivers", Distr::Uniform(Jiffies(10), Jiffies(10)))
+            .between_pool_latency(
+                "Senders",
+                "Receivers",
+                Distr::Uniform(Jiffies(10), Jiffies(10)),
+            )
+            .time_budget(Jiffies(10_000))
+            .seq_sched()
+            .seed(42)
+    };
 
-    let bounded_count = run_bounded();
-    println!("Bounded: messages received = {}\n", bounded_count);
+    let mut unbounded = base().vnic_bandwidth(BandwidthConfig::Unbounded).build();
+
+    kv::set::<usize>("messages_sent", 0);
+    kv::set::<usize>("messages_received", 0);
+
+    unbounded.run_full_budget();
+
+    let received_unbouded = kv::get::<usize>("messages_received");
+
+    drop(unbounded);
+
+    let mut bounded = base().vnic_bandwidth(BandwidthConfig::Bounded(1)).build();
+
+    kv::set::<usize>("messages_sent", 0);
+    kv::set::<usize>("messages_received", 0);
+
+    bounded.run_full_budget();
+
+    let received_bounded = kv::get::<usize>("messages_received");
+
+    drop(bounded);
 
     assert!(
-        bounded_count < unbounded_count,
-        "Bounded ({}) should receive fewer messages than unbounded ({})",
-        bounded_count,
-        unbounded_count
+        received_bounded < received_unbouded,
+        "Bounded: {received_bounded} should receive fewer messages than unbounded: {received_unbouded}",
     );
-}
-
-fn run_unbounded() -> usize {
-    kv::set::<usize>("messages_sent", 0);
-    kv::set::<usize>("messages_received", 0);
-
-    let mut sim = SimulationBuilder::default()
-        .add_pool::<Sender>("Senders", 1)
-        .add_pool::<Receiver>("Receivers", 1)
-        .vnic_bandwidth(BandwidthConfig::Unbounded)
-        .within_pool_latency("Senders", Distr::Uniform(Jiffies(10), Jiffies(10)))
-        .within_pool_latency("Receivers", Distr::Uniform(Jiffies(10), Jiffies(10)))
-        .between_pool_latency(
-            "Senders",
-            "Receivers",
-            Distr::Uniform(Jiffies(10), Jiffies(10)),
-        )
-        .time_budget(Jiffies(10_000))
-        .seed(42)
-        .build();
-
-    let start = Instant::now();
-    sim.run_full_budget();
-    let elapsed = start.elapsed();
-
-    let sent = kv::get::<usize>("messages_sent");
-    let received = kv::get::<usize>("messages_received");
-    println!(
-        "Elapsed: {:?}, sent: {}, received: {}",
-        elapsed, sent, received
-    );
-
-    received
-}
-
-fn run_bounded() -> usize {
-    kv::set::<usize>("messages_sent", 0);
-    kv::set::<usize>("messages_received", 0);
-
-    let mut sim = SimulationBuilder::default()
-        .add_pool::<Sender>("Senders", 1)
-        .add_pool::<Receiver>("Receivers", 1)
-        .vnic_bandwidth(BandwidthConfig::Bounded(1))
-        .within_pool_latency("Senders", Distr::Uniform(Jiffies(10), Jiffies(10)))
-        .within_pool_latency("Receivers", Distr::Uniform(Jiffies(10), Jiffies(10)))
-        .between_pool_latency(
-            "Senders",
-            "Receivers",
-            Distr::Uniform(Jiffies(10), Jiffies(10)),
-        )
-        .time_budget(Jiffies(10_000))
-        .seq_sched()
-        .seed(42)
-        .build();
-
-    let start = Instant::now();
-    sim.run_full_budget();
-    let elapsed = start.elapsed();
-
-    let sent = kv::get::<usize>("messages_sent");
-    let received = kv::get::<usize>("messages_received");
-    println!(
-        "Elapsed: {:?}, sent: {}, received: {}",
-        elapsed, sent, received
-    );
-
-    received
 }
