@@ -169,17 +169,17 @@ impl SimulationBuilder {
     pub fn seq_sched(mut self) -> Self {
         assert!(
             self.flavor.is_none(),
-            "Execution mode already set; cannot call both seq_sched() and parallel_sched()"
+            "Execution mode already set; cannot call both seq_sched() and par_sched()"
         );
         self.flavor = Some(SimulationFlavor::Seq);
         self
     }
 
     /// Selects parallel execution mode using the given number of worker threads.
-    pub fn parallel_sched(mut self, threads: Threads) -> Self {
+    pub fn par_sched(mut self, threads: Threads) -> Self {
         assert!(
             self.flavor.is_none(),
-            "Execution mode already set; cannot call both seq_sched() and parallel_sched()"
+            "Execution mode already set; cannot call both seq_sched() and par_sched()"
         );
         self.flavor = Some(SimulationFlavor::Parallel(threads));
         self
