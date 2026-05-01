@@ -45,7 +45,7 @@ impl LocalAccess {
     fn broadcast_within_pool(&mut self, pool_name: &'static str, message: impl Message + 'static) {
         self.scheduled_events.push(InjestableEvents::NetworkEvent {
             source: self.pid,
-            destination: Destination::BroadcastWithinPool(pool_name),
+            destination: Destination::Pool(pool_name),
             message: MessagePtr::new(message),
         });
     }

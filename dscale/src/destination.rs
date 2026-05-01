@@ -2,6 +2,6 @@ use crate::Pid;
 
 #[derive(Clone, Copy)]
 pub(crate) enum Destination {
-    BroadcastWithinPool(&'static str),
+    Pool(&'static str),
     Target(Pid),
 }

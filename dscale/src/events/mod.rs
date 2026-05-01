@@ -12,11 +12,11 @@ pub(crate) enum NetworkFsm {
 }
 
 pub(crate) enum Event {
-    Fault(FaultEvents),
+    Fault(FaultEvent),
     Pid(PidEvent),
 }
 
-pub(crate) enum FaultEvents {
+pub(crate) enum FaultEvent {
     BreakLink { pid1: Pid, pid2: Pid },
     RestoreLink { pid1: Pid, pid2: Pid },
     Isolate { pid: Pid },

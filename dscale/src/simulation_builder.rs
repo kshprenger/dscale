@@ -7,7 +7,7 @@ use crate::process_handle::ProcessHandlePtr;
 use crate::runners::scalable::Workers;
 use crate::{
     Pid, ProcessHandle,
-    events::{Event, FaultEvents, TimedEvent},
+    events::{Event, FaultEvent, TimedEvent},
     global,
     jiffy::Jiffies,
     network::{BandwidthConfig, Network},
@@ -188,20 +188,20 @@ impl SimulationBuilder {
     /// Breaks the link between two pids from `start` until `end`.
     pub fn break_link(mut self, start: Jiffies, end: Jiffies, pid1: Pid, pid2: Pid) -> Self {
         debug_assert!(start <= end, "break end should be greater than start");
-        self.push_fault(start, FaultEvents::BreakLink { pid1, pid2 });
-        self.push_fault(end, FaultEvents::RestoreLink { pid1, pid2 });
+        self.push_fault(start, FaultEvent::BreakLink { pid1, pid2 });
+        self.push_fault(end, FaultEvent::RestoreLink { pid1, pid2 });
         self
     }
 
     /// Isolates a pid (breaks all its links) from `start` until `end`.
     pub fn isolate(mut self, start: Jiffies, end: Jiffies, pid: Pid) -> Self {
         debug_assert!(start <= end, "isolation end should be greater than start");
-        self.push_fault(start, FaultEvents::Isolate { pid });
-        self.push_fault(end, FaultEvents::FinishIsolation { pid });
+        self.push_fault(start, FaultEvent::Isolate { pid });
+        self.push_fault(end, FaultEvent::FinishIsolation { pid });
         self
     }
 
-    fn push_fault(&mut self, at: Jiffies, event: FaultEvents) {
+    fn push_fault(&mut self, at: Jiffies, event: FaultEvent) {
         self.fault_events.push(Reverse(TimedEvent {
             invocation_time: at,
             event: Event::Fault(event),

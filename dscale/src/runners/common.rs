@@ -5,7 +5,7 @@ use log::debug;
 use crate::{
     Jiffies,
     destination::Destination,
-    events::{Event, EventQueue, FaultEvents, InjestableEvents, NetworkFsm, PidEvent, TimedEvent},
+    events::{Event, EventQueue, FaultEvent, InjestableEvents, NetworkFsm, PidEvent, TimedEvent},
     global::{self, local_access::InjestableEventBatch},
     list_pool,
     message::MessagePtr,
@@ -77,12 +77,12 @@ impl RunnerCore {
         }
     }
 
-    pub fn handle_fault_event(&mut self, event: FaultEvents) {
+    pub fn handle_fault_event(&mut self, event: FaultEvent) {
         match event {
-            FaultEvents::BreakLink { pid1, pid2 } => self.fault.break_link(pid1, pid2),
-            FaultEvents::RestoreLink { pid1, pid2 } => self.fault.restore_link(pid1, pid2),
-            FaultEvents::Isolate { pid } => self.fault.isolate(pid),
-            FaultEvents::FinishIsolation { pid } => self.fault.restore(pid),
+            FaultEvent::BreakLink { pid1, pid2 } => self.fault.break_link(pid1, pid2),
+            FaultEvent::RestoreLink { pid1, pid2 } => self.fault.restore_link(pid1, pid2),
+            FaultEvent::Isolate { pid } => self.fault.isolate(pid),
+            FaultEvent::FinishIsolation { pid } => self.fault.restore(pid),
         }
     }
 
@@ -135,7 +135,7 @@ impl RunnerCore {
         };
         match destination {
             Destination::Target(target) => enqueue(source, target, message, &mut self.fault),
-            Destination::BroadcastWithinPool(pool) => {
+            Destination::Pool(pool) => {
                 for &target in list_pool(pool) {
                     enqueue(source, target, message.clone(), &mut self.fault);
                 }
