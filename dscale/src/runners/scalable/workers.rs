@@ -1,6 +1,6 @@
 use crate::{
     Pid, ProcessHandle,
-    events::PidHandlerEvent,
+    events::PidEvent,
     global::local_access::{self, setup_local_access},
     process_handle::ProcessHandlePtr,
     random::Seed,
@@ -15,7 +15,7 @@ use std::thread::{self, JoinHandle};
 pub(crate) struct WorkItem {
     pub task_id: TaskId,
     pub pidx: usize,
-    pub event: PidHandlerEvent,
+    pub event: PidEvent,
 }
 
 struct ThreadHandle {
@@ -65,11 +65,11 @@ impl Workers {
                         local_access::prepare_task(task_id, pid);
 
                         match event {
-                            PidHandlerEvent::Start { .. } => proc.on_start(),
-                            PidHandlerEvent::Network {
+                            PidEvent::Start { .. } => proc.on_start(),
+                            PidEvent::Network {
                                 source, message, ..
                             } => proc.on_message(source, message),
-                            PidHandlerEvent::Timer { id, .. } => proc.on_timer(id),
+                            PidEvent::Timer { id, .. } => proc.on_timer(id),
                         }
 
                         local_access::done();
@@ -91,7 +91,7 @@ impl Workers {
         self.num_procs
     }
 
-    pub(crate) fn spawn_event(&self, task_id: TaskId, event: PidHandlerEvent) {
+    pub(crate) fn spawn_event(&self, task_id: TaskId, event: PidEvent) {
         let global_pid = event.target_pid();
         let threads_number = self.threads.len();
 

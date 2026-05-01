@@ -13,7 +13,7 @@ pub(crate) enum NetworkFsm {
 
 pub(crate) enum Event {
     Fault(FaultEvents),
-    Handler(PidHandlerEvent),
+    Pid(PidEvent),
 }
 
 pub(crate) enum FaultEvents {
@@ -23,7 +23,7 @@ pub(crate) enum FaultEvents {
     FinishIsolation { pid: Pid },
 }
 
-pub(crate) enum PidHandlerEvent {
+pub(crate) enum PidEvent {
     Start {
         pid: Pid,
     },
@@ -39,7 +39,7 @@ pub(crate) enum PidHandlerEvent {
     },
 }
 
-impl PidHandlerEvent {
+impl PidEvent {
     pub(crate) fn target_pid(&self) -> Pid {
         match self {
             Self::Start { pid } => *pid,

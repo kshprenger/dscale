@@ -11,7 +11,7 @@ use std::{cmp::Reverse, collections::VecDeque};
 use crossbeam_channel::RecvError;
 
 use crate::{
-    events::{Event, PidHandlerEvent},
+    events::{Event, PidEvent},
     global_unique_id,
     jiffy::Jiffies,
     runners::{
@@ -30,7 +30,7 @@ pub(crate) struct ScalableRunner {
     busy: Vec<bool>,
     // Per-process queue of tasks within the window but deferred because the process is busy.
     // Keeps sequential order per process within window
-    waiting: Vec<VecDeque<(TaskId, PidHandlerEvent)>>,
+    waiting: Vec<VecDeque<(TaskId, PidEvent)>>,
 }
 
 impl ScalableRunner {
@@ -50,12 +50,12 @@ impl ScalableRunner {
         if self.core.mark_started() {
             for pid in 0..self.workers.num_procs() {
                 let task_id = (Jiffies(0), global_unique_id());
-                self.schedule(task_id, PidHandlerEvent::Start { pid });
+                self.schedule(task_id, PidEvent::Start { pid });
             }
         }
     }
 
-    fn schedule(&mut self, task_id: TaskId, event: PidHandlerEvent) {
+    fn schedule(&mut self, task_id: TaskId, event: PidEvent) {
         self.on_execution.push(Reverse(task_id));
         let pid = event.target_pid();
         if self.busy[pid] {
@@ -191,9 +191,9 @@ impl ScalableRunner {
                     // This also leads to the fact faults will not be counted as steps.
                     self.core.handle_fault_event(event);
                 }
-                Event::Handler(event) => {
+                Event::Pid(event) => {
                     let task_id = (t, global_unique_id());
-                    if let Some(event) = self.core.handle_pid_handler_event(t, event) {
+                    if let Some(event) = self.core.handle_pid_event(t, event) {
                         self.schedule(task_id, event);
                     }
                 }

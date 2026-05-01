@@ -2,7 +2,7 @@ use std::cmp::Reverse;
 
 use crate::{
     Jiffies, ProcessHandle,
-    events::{Event, PidHandlerEvent, TimedEvent},
+    events::{Event, PidEvent, TimedEvent},
     global::local_access::{self, setup_local_access},
     process_handle::ProcessHandlePtr,
     random::Seed,
@@ -29,7 +29,7 @@ impl SeqRunner {
             for pid in 0..self.procs.len() {
                 self.core.event_queue.push(Reverse(TimedEvent {
                     invocation_time: Jiffies(0),
-                    event: Event::Handler(PidHandlerEvent::Start { pid }),
+                    event: Event::Pid(PidEvent::Start { pid }),
                 }));
             }
         }
@@ -66,10 +66,10 @@ impl SeqRunner {
                 self.core.handle_fault_event(event);
                 0 // Faults does not count in steps
             }
-            Event::Handler(event) => {
+            Event::Pid(event) => {
                 if let Some(ready) = self
                     .core
-                    .handle_pid_handler_event(timed_event.invocation_time, event)
+                    .handle_pid_event(timed_event.invocation_time, event)
                 {
                     self.dispatch(ready);
                     1
@@ -80,13 +80,13 @@ impl SeqRunner {
         }
     }
 
-    fn dispatch(&mut self, event: PidHandlerEvent) {
+    fn dispatch(&mut self, event: PidEvent) {
         local_access::prepare(event.target_pid(), self.core.clock.now());
         match event {
-            PidHandlerEvent::Start { pid } => {
+            PidEvent::Start { pid } => {
                 self.procs[pid].on_start();
             }
-            PidHandlerEvent::Network {
+            PidEvent::Network {
                 source,
                 target,
                 message,
@@ -94,7 +94,7 @@ impl SeqRunner {
             } => {
                 self.procs[target].on_message(source, message);
             }
-            PidHandlerEvent::Timer { pid, id } => {
+            PidEvent::Timer { pid, id } => {
                 self.procs[pid].on_timer(id);
             }
         }
