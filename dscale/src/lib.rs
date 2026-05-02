@@ -29,6 +29,9 @@ mod simulation_flavor;
 mod timer;
 mod topology;
 
+pub use log;
+pub use rand;
+
 pub use message::Message;
 pub use message::MessagePtr;
 
