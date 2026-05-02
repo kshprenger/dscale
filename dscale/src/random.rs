@@ -1,4 +1,4 @@
-use rand::{Rng, SeedableRng, distr::Uniform, rngs::SmallRng, seq::IndexedRandom};
+use rand::{RngExt, SeedableRng, distr::Uniform, rngs::SmallRng, seq::IndexedRandom};
 use rand_distr::{Bernoulli, Normal};
 
 use crate::Jiffies;
@@ -12,7 +12,6 @@ pub enum Distr {
     Uniform(Jiffies, Jiffies),
     /// Bernoulli trial: with probability `p` the latency is the given value, otherwise 0.
     Bernoulli(f64, Jiffies),
-
     /// Truncated normal distribution clamped to `[low, high]`.
     /// See <https://en.wikipedia.org/wiki/Truncated_normal_distribution>.
     Normal {
