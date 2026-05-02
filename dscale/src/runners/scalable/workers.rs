@@ -46,35 +46,12 @@ impl Workers {
 
         let thread_handles = per_thread
             .into_iter()
-            .map(|mut owned_procs| {
+            .map(|owned_procs| {
                 let (work_tx, work_rx) = crossbeam_channel::bounded::<WorkItem>(100);
                 let result_tx = result_tx.clone();
 
-                let join = thread::spawn(move || {
-                    setup_local_access(seed, Some(result_tx));
-
-                    while let Ok(WorkItem {
-                        task_id,
-                        pidx,
-                        event,
-                    }) = work_rx.recv()
-                    {
-                        let (global_id, ref mut proc) = owned_procs[pidx];
-                        let pid = global_id as Pid;
-
-                        local_access::prepare_task(task_id, pid);
-
-                        match event {
-                            PidEvent::Start { .. } => proc.on_start(),
-                            PidEvent::Network {
-                                source, message, ..
-                            } => proc.on_message(source, message),
-                            PidEvent::Timer { id, .. } => proc.on_timer(id),
-                        }
-
-                        local_access::done();
-                    }
-                });
+                let join =
+                    thread::spawn(move || Self::do_work(seed, work_rx, result_tx, owned_procs));
 
                 ThreadHandle { join, tx: work_tx }
             })
@@ -84,6 +61,34 @@ impl Workers {
             threads: thread_handles,
             rx: result_rx,
             num_procs,
+        }
+    }
+
+    fn do_work(
+        seed: Seed,
+        work_rx: Receiver<WorkItem>,
+        result_tx: Sender<TaskResult>,
+        mut procs: Vec<(usize, ProcessHandlePtr)>,
+    ) {
+        setup_local_access(seed, Some(result_tx));
+        while let Ok(WorkItem {
+            task_id,
+            pidx,
+            event,
+        }) = work_rx.recv()
+        {
+            let (global_id, ref mut proc) = procs[pidx];
+            let pid = global_id as Pid;
+
+            local_access::prepare_task(task_id, pid);
+            match event {
+                PidEvent::Start { .. } => proc.on_start(),
+                PidEvent::Network {
+                    source, message, ..
+                } => proc.on_message(source, message),
+                PidEvent::Timer { id, .. } => proc.on_timer(id),
+            }
+            local_access::done();
         }
     }
 
