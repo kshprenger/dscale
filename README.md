@@ -106,7 +106,7 @@ let mut runner = SimulationBuilder::default()
     .add_pool::<MyProcess>("Nodes", 1000)
     .within_pool_latency("Nodes", Distr::Uniform(Jiffies(1), Jiffies(10)))
     .time_budget(Jiffies(1_000_000))
-    .parallel(Threads::Specific(8)) // use 8 worker threads
+    .par_sched(Threads::Specific(8)) // use 8 worker threads
     .build();
 
 runner.run_full_budget();
