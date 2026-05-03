@@ -35,6 +35,7 @@ pub(crate) struct ScalableRunner {
 
 impl ScalableRunner {
     pub(crate) fn new(core: RunnerCore, workers: Workers, safe_window: Jiffies) -> Self {
+        log::warn!("Parallel safe window is {safe_window}");
         let num_procs = workers.num_procs();
         Self {
             core,

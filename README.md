@@ -202,6 +202,7 @@ runner.run_full_budget();
 | `Uniform(low, high)`                  | Uniform distribution over `[low, high]`                  |
 | `Bernoulli(p, value)`                 | With probability `p` the latency is `value`, otherwise 0 |
 | `Normal { mean, std_dev, low, high }` | Truncated normal distribution clamped to `[low, high]`   |
+| `Pareto { scale, shape }`             | Pareto distribution                                      |
 
 ### Process Interaction (Context-Aware)
 

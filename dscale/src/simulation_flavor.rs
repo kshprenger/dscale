@@ -4,5 +4,5 @@ use crate::Threads;
 pub(crate) enum SimulationFlavor {
     #[default]
     Seq,
-    Parallel(Threads),
+    Par(Threads),
 }

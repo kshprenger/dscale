@@ -1,5 +1,5 @@
 use rand::{RngExt, SeedableRng, distr::Uniform, rngs::SmallRng, seq::IndexedRandom};
-use rand_distr::{Bernoulli, Normal};
+use rand_distr::{Bernoulli, Normal, Pareto};
 
 use crate::Jiffies;
 
@@ -20,6 +20,8 @@ pub enum Distr {
         low: Jiffies,
         high: Jiffies,
     },
+    /// Pareto distribution with minimal value - `scale`.
+    Pareto { scale: Jiffies, shape: f64 },
 }
 
 impl Distr {
@@ -28,6 +30,7 @@ impl Distr {
             Self::Uniform(a, _) => a,
             Self::Bernoulli(_, _) => Jiffies(1),
             Self::Normal { low, .. } => low,
+            Self::Pareto { scale, .. } => scale,
         }
     }
 }
@@ -55,11 +58,13 @@ impl Randomizer {
     pub(crate) fn random_usize(&mut self, d: Distr) -> usize {
         match d {
             Distr::Uniform(Jiffies(from), Jiffies(to)) => {
-                let distr = Uniform::new_inclusive(from, to).expect("Invalid bounds");
+                let distr = Uniform::new_inclusive(from, to)
+                    .expect("invalid bounds for uniform distribution");
                 self.rnd.sample(distr)
             }
             Distr::Bernoulli(p, Jiffies(val)) => {
-                let distr = Bernoulli::new(p).expect("Invalid probability");
+                let distr =
+                    Bernoulli::new(p).expect("invalid probability for bernoulli distribution");
                 if self.rnd.sample(distr) { val } else { 0 }
             }
             Distr::Normal {
@@ -68,7 +73,8 @@ impl Randomizer {
                 low: Jiffies(low),
                 high: Jiffies(high),
             } => {
-                let distr = Normal::new(mean as f64, std_dev as f64).expect("Invalid parameters");
+                let distr = Normal::new(mean as f64, std_dev as f64)
+                    .expect("invalid parameters for normal distribution");
                 loop {
                     let sample: f64 = self.rnd.sample(distr);
                     let rounded = sample.round() as isize;
@@ -76,6 +82,11 @@ impl Randomizer {
                         return rounded as usize;
                     }
                 }
+            }
+            Distr::Pareto { scale, shape } => {
+                let distr = Pareto::new(scale.0 as f64, shape)
+                    .expect("invalid parameters for pareto distribution");
+                self.rnd.sample(distr) as usize
             }
         }
     }

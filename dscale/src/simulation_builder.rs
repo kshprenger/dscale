@@ -181,7 +181,7 @@ impl SimulationBuilder {
             self.flavor.is_none(),
             "Execution mode already set; cannot call both seq_sched() and par_sched()"
         );
-        self.flavor = Some(SimulationFlavor::Parallel(threads));
+        self.flavor = Some(SimulationFlavor::Par(threads));
         self
     }
 
@@ -290,7 +290,7 @@ impl SimulationBuilder {
                 runner.seed_events(self.fault_events);
                 Box::new(runner)
             }
-            SimulationFlavor::Parallel(cores) => {
+            SimulationFlavor::Par(cores) => {
                 assert!(
                     self.fault_events.is_empty(),
                     "Fault injection is not supported in parallel mode"
