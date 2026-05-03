@@ -273,8 +273,6 @@ impl SimulationBuilder {
         let topology = Topology::new_arc(pool_listing.clone(), self.latency_topology);
         let network = Network::new(self.seed, self.bandwidth, topology.clone());
 
-        global::configuration::setup_global_configuration(n);
-        global::configuration::setup_local_configuration(n, self.seed);
         global::setup_shared_access(topology);
 
         let procs: Vec<ProcessHandlePtr> = self
@@ -282,7 +280,7 @@ impl SimulationBuilder {
             .into_iter()
             .map(|opt| opt.expect("uninitialized process slot") as ProcessHandlePtr)
             .collect();
-        let runner_core = RunnerCore::new(network, self.time_budget, procs.len());
+        let runner_core = RunnerCore::new(self.seed, network, self.time_budget, procs.len());
 
         match self.flavor.unwrap_or_default() {
             SimulationFlavor::Seq => {

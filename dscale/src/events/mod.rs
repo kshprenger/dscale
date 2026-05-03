@@ -4,7 +4,7 @@ pub(crate) use ingest::InjestableEvents;
 
 use std::{cmp::Reverse, collections::BinaryHeap};
 
-use crate::{Jiffies, MessagePtr, Pid, TimerId};
+use crate::{Jiffies, MessagePtr, Pid, TimerId, random::Seed};
 
 pub(crate) enum NetworkFsm {
     KeepLatency,
@@ -26,6 +26,7 @@ pub(crate) enum FaultEvent {
 pub(crate) enum PidEvent {
     Start {
         pid: Pid,
+        base_seed: Seed,
     },
     Network {
         source: Pid,
@@ -42,7 +43,7 @@ pub(crate) enum PidEvent {
 impl PidEvent {
     pub(crate) fn target_pid(&self) -> Pid {
         match self {
-            Self::Start { pid } => *pid,
+            Self::Start { pid, .. } => *pid,
             Self::Network { target, .. } => *target,
             Self::Timer { pid, .. } => *pid,
         }

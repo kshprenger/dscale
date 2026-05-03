@@ -10,12 +10,14 @@ use crate::{
     list_pool,
     message::MessagePtr,
     network::{Network, NetworkDecision},
+    random::Seed,
     runners::fault::FaultState,
 };
 
 use super::clock::Clock;
 
 pub(crate) struct RunnerCore {
+    pub(super) seed: Seed,
     pub(super) clock: Clock,
     network: Network,
     pub event_queue: EventQueue,
@@ -25,8 +27,9 @@ pub(crate) struct RunnerCore {
 }
 
 impl RunnerCore {
-    pub fn new(network: Network, time_budget: Jiffies, size: usize) -> Self {
+    pub fn new(seed: Seed, network: Network, time_budget: Jiffies, size: usize) -> Self {
         Self {
+            seed,
             clock: Clock::default(),
             network,
             event_queue: EventQueue::new(),

@@ -23,7 +23,7 @@ impl Default for LazyPingPong {
 }
 
 impl ProcessHandle for LazyPingPong {
-    fn on_start(&mut self) {
+    fn on_start(&mut self, _seed: Seed) {
         dscale_debug!("Starting timer demo process");
 
         let timer_id = schedule_timer_after(Jiffies(1000));

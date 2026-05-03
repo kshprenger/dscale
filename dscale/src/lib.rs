@@ -57,6 +57,7 @@ pub use network::BandwidthConfig;
 pub use topology::GLOBAL_POOL;
 
 pub use random::Distr;
+pub use random::Seed;
 
 pub use jiffy::Jiffies;
 pub use runners::RunStatus;

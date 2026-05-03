@@ -20,7 +20,7 @@ fn busy_work(nonce: u64) -> u64 {
 }
 
 impl ProcessHandle for HeavyProcess {
-    fn on_start(&mut self) {
+    fn on_start(&mut self, _seed: Seed) {
         schedule_timer_after(Jiffies(100));
     }
 

@@ -51,7 +51,13 @@ impl ScalableRunner {
         if self.core.mark_started() {
             for pid in 0..self.workers.num_procs() {
                 let task_id = (Jiffies(0), global_unique_id());
-                self.schedule(task_id, PidEvent::Start { pid });
+                self.schedule(
+                    task_id,
+                    PidEvent::Start {
+                        base_seed: self.core.seed,
+                        pid,
+                    },
+                );
             }
         }
     }

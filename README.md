@@ -46,14 +46,12 @@ Implement `ProcessHandle` to define how your process reacts to initialization, m
 ```rust
 use dscale::{ProcessHandle, Pid, MessagePtr, TimerId, Jiffies};
 use dscale::{broadcast, send_to, schedule_timer_after, pid, dscale_debug};
-use dscale::global::configuration;
 
 #[derive(Default)]
 struct MyProcess;
 
 impl ProcessHandle for MyProcess {
-    fn on_start(&mut self) {
-        dscale_debug!("Starting process {} of {}", pid(), configuration::process_number());
+    fn on_start(&mut self, _seed: Seed) {
         schedule_timer_after(Jiffies(100));
     }
 
@@ -221,13 +219,6 @@ These functions are available globally but must be called within the context of 
 | `list_pool`             | Returns a slice of all processes pids in a pool                      |
 | `choose_from_pool`      | Picks a random process pid from a named pool                         |
 | `global_unique_id`      | Generates a globally unique monotonic ID                             |
-
-### Configuration (`dscale::global::configuration`)
-
-| Function         | Description                                            |
-| ---------------- | ------------------------------------------------------ |
-| `seed`           | Returns the deterministic seed for the current process |
-| `process_number` | Returns total number of processes in the simulation    |
 
 ### Key-Value Store (`dscale::global::kv`)
 

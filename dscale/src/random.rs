@@ -3,7 +3,8 @@ use rand_distr::{Bernoulli, Normal, Pareto};
 
 use crate::Jiffies;
 
-pub(crate) type Seed = u64;
+/// Represents seed type for deterministic random number generators.
+pub type Seed = u64;
 
 /// Probability Distributions used to sample network latencies.
 #[derive(Copy, Clone, Debug)]

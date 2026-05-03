@@ -29,7 +29,10 @@ impl SeqRunner {
             for pid in 0..self.procs.len() {
                 self.core.event_queue.push(Reverse(TimedEvent {
                     invocation_time: Jiffies(0),
-                    event: Event::Pid(PidEvent::Start { pid }),
+                    event: Event::Pid(PidEvent::Start {
+                        base_seed: self.core.seed,
+                        pid,
+                    }),
                 }));
             }
         }
@@ -83,8 +86,8 @@ impl SeqRunner {
     fn dispatch(&mut self, event: PidEvent) {
         local_access::prepare(event.target_pid(), self.core.clock.now());
         match event {
-            PidEvent::Start { pid } => {
-                self.procs[pid].on_start();
+            PidEvent::Start { base_seed, pid } => {
+                self.procs[pid].on_start(base_seed + pid as u64); // Change seed a little bit and prevent resonance
             }
             PidEvent::Network {
                 source,

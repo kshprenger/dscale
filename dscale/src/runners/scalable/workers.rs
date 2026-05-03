@@ -82,7 +82,7 @@ impl Workers {
 
             local_access::prepare_task(task_id, pid);
             match event {
-                PidEvent::Start { .. } => proc.on_start(),
+                PidEvent::Start { base_seed, pid } => proc.on_start(base_seed + pid as u64), // Change seed a little bit and prevent resonance
                 PidEvent::Network {
                     source, message, ..
                 } => proc.on_message(source, message),
