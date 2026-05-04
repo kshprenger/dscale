@@ -3,7 +3,7 @@ use std::cmp::Reverse;
 use log::debug;
 
 use crate::{
-    Jiffies,
+    Jiffies, Pid,
     destination::Destination,
     events::{Event, EventQueue, FaultEvent, InjestableEvents, NetworkFsm, PidEvent, TimedEvent},
     global::{self, local_access::InjestableEventBatch},
@@ -56,20 +56,21 @@ impl RunnerCore {
     pub fn handle_pid_event(
         &mut self,
         invocation_time: Jiffies,
-        handler_event: PidEvent,
+        pid: Pid,
+        pid_event: PidEvent,
     ) -> Option<PidEvent> {
-        let result = match handler_event {
-            PidEvent::Start { .. } => return Some(handler_event),
-            PidEvent::Network { target, source, .. } => {
+        let result = match pid_event {
+            PidEvent::Start { .. } => return Some(pid_event),
+            PidEvent::Network { source, .. } => {
                 if cfg!(fault_enabled) {
-                    if self.fault.is_link_broken(target, source) {
-                        debug!("Discard event, source: P{source}, target: P{target}");
+                    if self.fault.is_link_broken(pid, source) {
+                        debug!("Discard event, source: P{source}, target: P{pid}");
                         return None;
                     }
                 }
-                self.network.decide(invocation_time, handler_event)
+                self.network.decide(invocation_time, pid, pid_event)
             }
-            PidEvent::Timer { .. } => return Some(handler_event),
+            PidEvent::Timer { .. } => return Some(pid_event),
         };
         match result {
             NetworkDecision::Keep(timed_event) => {
@@ -128,12 +129,14 @@ impl RunnerCore {
             let latency = self.network.compute_latency(source, target);
             self.event_queue.push(Reverse(TimedEvent {
                 invocation_time: now + latency,
-                event: Event::Pid(PidEvent::Network {
-                    source,
-                    target,
-                    message,
-                    fsm: NetworkFsm::KeepLatency,
-                }),
+                event: Event::Pid {
+                    pid: target,
+                    event: PidEvent::Network {
+                        source,
+                        message,
+                        fsm: NetworkFsm::KeepLatency,
+                    },
+                },
             }));
         };
         match destination {
@@ -149,7 +152,10 @@ impl RunnerCore {
     fn resolve_timer_event(&mut self, now: Jiffies, pid: usize, id: usize, fire_after: Jiffies) {
         self.event_queue.push(Reverse(TimedEvent {
             invocation_time: now + fire_after,
-            event: Event::Pid(PidEvent::Timer { pid, id }),
+            event: Event::Pid {
+                pid,
+                event: PidEvent::Timer { id },
+            },
         }));
     }
 }

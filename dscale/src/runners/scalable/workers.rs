@@ -82,7 +82,7 @@ impl Workers {
 
             local_access::prepare_task(task_id, pid);
             match event {
-                PidEvent::Start { base_seed, pid } => proc.on_start(base_seed + pid as u64), // Change seed a little bit and prevent resonance
+                PidEvent::Start { base_seed } => proc.on_start(base_seed + pid as u64), // Change seed a little bit and prevent resonance
                 PidEvent::Network {
                     source, message, ..
                 } => proc.on_message(source, message),
@@ -96,12 +96,11 @@ impl Workers {
         self.num_procs
     }
 
-    pub(crate) fn spawn_event(&self, task_id: TaskId, event: PidEvent) {
-        let global_pid = event.target_pid();
+    pub(crate) fn spawn_event(&self, task_id: TaskId, pid: Pid, event: PidEvent) {
         let threads_number = self.threads.len();
 
-        let thread_idx = global_pid % threads_number;
-        let pidx = global_pid / threads_number;
+        let thread_idx = pid % threads_number;
+        let pidx = pid / threads_number;
 
         self.threads[thread_idx]
             .tx

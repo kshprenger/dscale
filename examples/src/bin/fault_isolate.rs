@@ -7,7 +7,13 @@ fn main() {
     let mut sim = SimulationBuilder::default()
         .add_pool::<BroadcastProcess>("Pool", 5)
         .vnic_bandwidth(BandwidthConfig::Unbounded)
-        .within_pool_latency("Pool", Distr::Uniform(Jiffies(0), Jiffies(10)))
+        .within_pool_latency(
+            "Pool",
+            Distr::Uniform {
+                low: Jiffies(0),
+                high: Jiffies(10),
+            },
+        )
         .time_budget(Jiffies(10_000))
         .seed(123)
         // Isolate broadcaster

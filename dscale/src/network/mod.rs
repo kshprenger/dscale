@@ -51,29 +51,25 @@ impl Network {
     pub(crate) fn decide(
         &mut self,
         invocation_time: Jiffies,
+        pid: Pid,
         mut event: PidEvent,
     ) -> NetworkDecision {
         match &mut event {
-            PidEvent::Network {
-                target,
-                message,
-                fsm,
-                ..
-            } => match fsm {
+            PidEvent::Network { message, fsm, .. } => match fsm {
                 NetworkFsm::KeepLatency => {
-                    match self.bandwidth.try_pass(message, *target, invocation_time) {
+                    match self.bandwidth.try_pass(message, pid, invocation_time) {
                         None => NetworkDecision::Ready(event),
                         Some(additional_latency) => {
                             *fsm = NetworkFsm::KeepBandwidth;
                             NetworkDecision::Keep(TimedEvent {
                                 invocation_time: invocation_time + additional_latency,
-                                event: Event::Pid(event),
+                                event: Event::Pid { pid, event },
                             })
                         }
                     }
                 }
                 NetworkFsm::KeepBandwidth => {
-                    self.bandwidth.add_passed(message.virtual_size(), *target);
+                    self.bandwidth.add_passed(message.virtual_size(), pid);
                     NetworkDecision::Ready(event)
                 }
             },

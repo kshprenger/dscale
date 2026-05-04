@@ -10,9 +10,9 @@ pub type Seed = u64;
 #[derive(Copy, Clone, Debug)]
 pub enum Distr {
     /// Uniform distribution over `[low, high]`.
-    Uniform(Jiffies, Jiffies),
+    Uniform { low: Jiffies, high: Jiffies },
     /// Bernoulli trial: with probability `p` the latency is the given value, otherwise 0.
-    Bernoulli(f64, Jiffies),
+    Bernoulli { p: f64, value: Jiffies },
     /// Truncated normal distribution clamped to `[low, high]`.
     /// See <https://en.wikipedia.org/wiki/Truncated_normal_distribution>.
     Normal {
@@ -28,8 +28,8 @@ pub enum Distr {
 impl Distr {
     pub(super) fn safe_window(&self) -> Jiffies {
         match self.clone() {
-            Self::Uniform(a, _) => a,
-            Self::Bernoulli(_, _) => Jiffies(1),
+            Self::Uniform { low, .. } => low,
+            Self::Bernoulli { .. } => Jiffies(1),
             Self::Normal { low, .. } => low,
             Self::Pareto { scale, .. } => scale,
         }
@@ -58,15 +58,15 @@ impl Randomizer {
 
     pub(crate) fn random_usize(&mut self, d: Distr) -> usize {
         match d {
-            Distr::Uniform(Jiffies(from), Jiffies(to)) => {
-                let distr = Uniform::new_inclusive(from, to)
+            Distr::Uniform { low, high } => {
+                let distr = Uniform::new_inclusive(low.0, high.0)
                     .expect("invalid bounds for uniform distribution");
                 self.rnd.sample(distr)
             }
-            Distr::Bernoulli(p, Jiffies(val)) => {
+            Distr::Bernoulli { p, value } => {
                 let distr =
                     Bernoulli::new(p).expect("invalid probability for bernoulli distribution");
-                if self.rnd.sample(distr) { val } else { 0 }
+                if self.rnd.sample(distr) { value.0 } else { 0 }
             }
             Distr::Normal {
                 mean: Jiffies(mean),

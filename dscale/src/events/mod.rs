@@ -13,7 +13,7 @@ pub(crate) enum NetworkFsm {
 
 pub(crate) enum Event {
     Fault(FaultEvent),
-    Pid(PidEvent),
+    Pid { pid: Pid, event: PidEvent },
 }
 
 pub(crate) enum FaultEvent {
@@ -25,29 +25,16 @@ pub(crate) enum FaultEvent {
 
 pub(crate) enum PidEvent {
     Start {
-        pid: Pid,
         base_seed: Seed,
     },
     Network {
         source: Pid,
-        target: Pid,
         message: MessagePtr,
         fsm: NetworkFsm,
     },
     Timer {
-        pid: Pid,
         id: TimerId,
     },
-}
-
-impl PidEvent {
-    pub(crate) fn target_pid(&self) -> Pid {
-        match self {
-            Self::Start { pid, .. } => *pid,
-            Self::Network { target, .. } => *target,
-            Self::Timer { pid, .. } => *pid,
-        }
-    }
 }
 
 pub(crate) struct TimedEvent {

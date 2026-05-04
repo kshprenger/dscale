@@ -9,7 +9,13 @@ fn main() {
     let mut sim = SimulationBuilder::default()
         .add_pool::<Ring>("RingPool", ring_size)
         .vnic_bandwidth(BandwidthConfig::Unbounded)
-        .within_pool_latency("RingPool", Distr::Uniform(Jiffies(1), Jiffies(10)))
+        .within_pool_latency(
+            "RingPool",
+            Distr::Uniform {
+                low: Jiffies(1),
+                high: Jiffies(10),
+            },
+        )
         .time_budget(Jiffies(100_000_000))
         .seq_sched()
         .seed(5)

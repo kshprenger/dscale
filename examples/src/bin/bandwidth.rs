@@ -7,12 +7,27 @@ fn main() {
             .add_pool::<Sender>("Senders", 1)
             .add_pool::<Receiver>("Receivers", 1)
             .vnic_bandwidth(BandwidthConfig::Unbounded)
-            .within_pool_latency("Senders", Distr::Uniform(Jiffies(10), Jiffies(10)))
-            .within_pool_latency("Receivers", Distr::Uniform(Jiffies(10), Jiffies(10)))
+            .within_pool_latency(
+                "Senders",
+                Distr::Uniform {
+                    low: Jiffies(10),
+                    high: Jiffies(10),
+                },
+            )
+            .within_pool_latency(
+                "Receivers",
+                Distr::Uniform {
+                    low: Jiffies(10),
+                    high: Jiffies(10),
+                },
+            )
             .between_pool_latency(
                 "Senders",
                 "Receivers",
-                Distr::Uniform(Jiffies(10), Jiffies(10)),
+                Distr::Uniform {
+                    low: Jiffies(10),
+                    high: Jiffies(10),
+                },
             )
             .time_budget(Jiffies(10_000))
             .seq_sched()

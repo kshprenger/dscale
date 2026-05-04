@@ -1,7 +1,7 @@
 use std::cmp::Reverse;
 
 use crate::{
-    Jiffies, ProcessHandle,
+    Jiffies, Pid, ProcessHandle,
     events::{Event, PidEvent, TimedEvent},
     global::local_access::{self, setup_local_access},
     process_handle::ProcessHandlePtr,
@@ -29,10 +29,12 @@ impl SeqRunner {
             for pid in 0..self.procs.len() {
                 self.core.event_queue.push(Reverse(TimedEvent {
                     invocation_time: Jiffies(0),
-                    event: Event::Pid(PidEvent::Start {
-                        base_seed: self.core.seed,
+                    event: Event::Pid {
                         pid,
-                    }),
+                        event: PidEvent::Start {
+                            base_seed: self.core.seed,
+                        },
+                    },
                 }));
             }
         }
@@ -69,12 +71,12 @@ impl SeqRunner {
                 self.core.handle_fault_event(event);
                 0 // Faults does not count in steps
             }
-            Event::Pid(event) => {
-                if let Some(ready) = self
-                    .core
-                    .handle_pid_event(timed_event.invocation_time, event)
+            Event::Pid { pid, event } => {
+                if let Some(ready) =
+                    self.core
+                        .handle_pid_event(timed_event.invocation_time, pid, event)
                 {
-                    self.dispatch(ready);
+                    self.dispatch(pid, ready);
                     1
                 } else {
                     0
@@ -83,21 +85,18 @@ impl SeqRunner {
         }
     }
 
-    fn dispatch(&mut self, event: PidEvent) {
-        local_access::prepare(event.target_pid(), self.core.clock.now());
+    fn dispatch(&mut self, pid: Pid, event: PidEvent) {
+        local_access::prepare(pid, self.core.clock.now());
         match event {
-            PidEvent::Start { base_seed, pid } => {
+            PidEvent::Start { base_seed } => {
                 self.procs[pid].on_start(base_seed + pid as u64); // Change seed a little bit and prevent resonance
             }
             PidEvent::Network {
-                source,
-                target,
-                message,
-                ..
+                source, message, ..
             } => {
-                self.procs[target].on_message(source, message);
+                self.procs[pid].on_message(source, message);
             }
-            PidEvent::Timer { pid, id } => {
+            PidEvent::Timer { id } => {
                 self.procs[pid].on_timer(id);
             }
         }

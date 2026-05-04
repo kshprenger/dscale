@@ -11,6 +11,7 @@ use std::{cmp::Reverse, collections::VecDeque};
 use crossbeam_channel::RecvError;
 
 use crate::{
+    Pid,
     events::{Event, PidEvent},
     global_unique_id,
     jiffy::Jiffies,
@@ -53,23 +54,22 @@ impl ScalableRunner {
                 let task_id = (Jiffies(0), global_unique_id());
                 self.schedule(
                     task_id,
+                    pid,
                     PidEvent::Start {
                         base_seed: self.core.seed,
-                        pid,
                     },
                 );
             }
         }
     }
 
-    fn schedule(&mut self, task_id: TaskId, event: PidEvent) {
+    fn schedule(&mut self, task_id: TaskId, pid: Pid, event: PidEvent) {
         self.on_execution.push(Reverse(task_id));
-        let pid = event.target_pid();
         if self.busy[pid] {
             self.waiting[pid].push_back((task_id, event));
         } else {
             self.busy[pid] = true;
-            self.workers.spawn_event(task_id, event);
+            self.workers.spawn_event(task_id, pid, event);
         }
     }
 }
@@ -153,7 +153,7 @@ impl ScalableRunner {
         self.on_execution.remove(Reverse(task_result.id));
 
         if let Some((waiting_id, waiting_event)) = self.waiting[pid].pop_front() {
-            self.workers.spawn_event(waiting_id, waiting_event);
+            self.workers.spawn_event(waiting_id, pid, waiting_event);
         } else {
             self.busy[pid] = false;
         }
@@ -198,10 +198,10 @@ impl ScalableRunner {
                     // This also leads to the fact faults will not be counted as steps.
                     self.core.handle_fault_event(event);
                 }
-                Event::Pid(event) => {
+                Event::Pid { pid, event } => {
                     let task_id = (t, global_unique_id());
-                    if let Some(event) = self.core.handle_pid_event(t, event) {
-                        self.schedule(task_id, event);
+                    if let Some(event) = self.core.handle_pid_event(t, pid, event) {
+                        self.schedule(task_id, pid, event);
                     }
                 }
             }
