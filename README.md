@@ -78,8 +78,8 @@ fn main() {
     let mut runner = SimulationBuilder::default()
         .add_pool::<MyClient>("Client", 1)
         .add_pool::<MyServer>("Server", 3)
-        .within_pool_latency("Client", Distr::Uniform(Jiffies(1), Jiffies(5)))
-        .within_pool_latency("Server", Distr::Uniform(Jiffies(1), Jiffies(5)))
+        .within_pool_latency("Client", Distr::Uniform{low: Jiffies(1), high: Jiffies(5)})
+        .within_pool_latency("Server", Distr::Uniform{low: Jiffies(1), high: Jiffies(5)}})
         .between_pool_latency("Client", "Server", Distr::Normal {
             mean: Jiffies(10),
             std_dev: Jiffies(2),
@@ -102,7 +102,7 @@ For large simulations, enable parallel execution to distribute process steps acr
 ```rust
 let mut runner = SimulationBuilder::default()
     .add_pool::<MyProcess>("Nodes", 1000)
-    .within_pool_latency("Nodes", Distr::Uniform(Jiffies(1), Jiffies(10)))
+    .within_pool_latency("Nodes", Distr::Uniform{low: Jiffies(1), high: Jiffies(10)})
     .time_budget(Jiffies(1_000_000))
     .par_sched(Threads::Specific(8)) // use 8 worker threads
     .build();
@@ -138,7 +138,7 @@ DScale supports injecting network faults into simulations. Faults are scheduled 
 ```rust
 let mut runner = SimulationBuilder::default()
     .add_pool::<MyProcess>("Nodes", 5)
-    .within_pool_latency("Nodes", Distr::Uniform(Jiffies(1), Jiffies(5)))
+    .within_pool_latency("Nodes", Distr::Uniform{low: Jiffies(1), high: Jiffies(5)})
     .time_budget(Jiffies(1_000_000))
     // Break the link between pid 0 and pid 1 from time 100 to 500
     .break_link(Jiffies(100), Jiffies(500), 0, 1)
