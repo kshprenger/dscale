@@ -121,16 +121,7 @@ When is parallel mode efficient?
 
 #### Fault Injection
 
-DScale supports injecting network faults into simulations. Faults are scheduled as timed events — you specify when a fault starts and when it ends.
-
-> [!IMPORTANT]
-> Fault injection requires building with the `FAULT` environment variable set to `on`:
->
-> ```shell
-> FAULT=on cargo run --bin my_example
-> ```
->
-> Without `FAULT=on`, all fault-related events will not do anything.
+DScale supports injecting network faults into simulations. Faults are scheduled as events — you specify when a fault starts and when it ends.
 
 > [!CAUTION]
 > Fault injection is only supported in single-threaded (`sequential`) mode. Using faults with `parallel` mode will panic at build time.

@@ -64,18 +64,18 @@ impl RunnerCore {
         match pid_event {
             PidEvent::Start { .. } => return Some(pid_event),
             PidEvent::Network { source, .. } => {
-                if cfg!(fault_enabled) {
-                    if self.fault.is_link_broken(pid, source) {
-                        debug!("Discard event, source: P{source}, target: P{pid}");
-                        return None;
-                    }
-                }
                 match self.network.poll(invocation_time, pid, pid_event) {
                     NetworkPoll::Await(timed_event) => {
                         self.event_queue.push(Reverse(timed_event));
                         None
                     }
-                    NetworkPoll::Ready(event) => Some(event),
+                    NetworkPoll::Ready(event) => {
+                        if self.fault.is_link_broken(pid, source) {
+                            debug!("Discarded network message, source: P{source}, target: P{pid}");
+                            return None;
+                        }
+                        Some(event)
+                    }
                 }
             }
             PidEvent::Timer { .. } => return Some(pid_event),
@@ -121,11 +121,9 @@ impl RunnerCore {
         message: MessagePtr,
     ) {
         let mut enqueue = |source, target, message, fault: &FaultState| {
-            if cfg!(fault_enabled) {
-                if fault.is_link_broken(source, target) {
-                    debug!("Discard event, source: P{source}, target: P{target}");
-                    return;
-                }
+            if fault.is_link_broken(source, target) {
+                debug!("Discarded network message, source: P{source}, target: P{target}");
+                return;
             }
             match self.network.poll(
                 now,
