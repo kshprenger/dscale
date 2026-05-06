@@ -86,7 +86,7 @@ fn main() {
             low: Jiffies(5),
             high: Jiffies(20),
         })
-        .vnic_bandwidth(BandwidthConfig::Bounded(1000)) // 1000 bytes per Jiffy
+        .vnic_bandwidth(BandwidthConfig::Bounded{inbound: 1000, outbound: 1000})
         .time_budget(Jiffies(1_000_000))
         .seq_sched()
         .build();
@@ -161,21 +161,21 @@ runner.run_full_budget();
 
 **`SimulationBuilder`** — Configures the simulation environment.
 
-| Method                                               | Description                                                                                                                                                         |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `default`                                            | Creates simulation with no processes and default parameters                                                                                                         |
-| `seed`                                               | Sets the random seed for deterministic execution                                                                                                                    |
-| `time_budget`                                        | Sets the maximum simulation duration                                                                                                                                |
-| `add_pool`                                           | Creates a named pool of processes (all processes also join `GLOBAL_POOL`)                                                                                           |
-| `within_pool_latency(pool, distribution)`            | Configures latency between processes within a pool                                                                                                                  |
-| `between_pool_latency(pool_a, pool_b, distribution)` | Configures latency between two pools (symmetric). Every pool pair must have latency configured before calling `build`                                               |
-| `vnic_bandwidth`                                     | Configures per-process network bandwidth limits for "virtual" NIC. `Bounded(usize)`: limits bandwidth (bytes per jiffy). `Unbounded`: no bandwidth limits (default) |
-| `seq_sched`                                          | Selects single-threaded execution (default). Mutually exclusive with `par_sched` — calling both panics                                                              |
-| `par_sched(threads)`                                 | Selects parallel execution with the given number of worker threads. Mutually exclusive with `seq_sched` — calling both panics                                       |
-| `break_link(start, end, pid1, pid2)`                 | Breaks the link between two pids for the given time interval. Requires `FAULT=on`. sequential mode only                                                             |
-| `isolate(start, end, pid)`                           | Isolates a pid (breaks all its links) for the given time interval. Requires `FAULT=on`. sequential mode only                                                        |
-| `name`                                               | Gives simulation instance the name                                                                                                                                  |
-| `build`                                              | Finalizes configuration and returns a simulation runner                                                                                                             |
+| Method                                               | Description                                                                                                                                                               |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `default`                                            | Creates simulation with no processes and default parameters                                                                                                               |
+| `seed`                                               | Sets the random seed for deterministic execution                                                                                                                          |
+| `time_budget`                                        | Sets the maximum simulation duration                                                                                                                                      |
+| `add_pool`                                           | Creates a named pool of processes (all processes also join `GLOBAL_POOL`)                                                                                                 |
+| `within_pool_latency(pool, distribution)`            | Configures latency between processes within a pool                                                                                                                        |
+| `between_pool_latency(pool_a, pool_b, distribution)` | Configures latency between two pools (symmetric). Every pool pair must have latency configured before calling `build`                                                     |
+| `vnic_bandwidth`                                     | Configures per-process network bandwidth limits for "virtual" NIC. `Bounded{usize,usize}`: limits bandwidth (bytes per jiffy). `Unbounded`: no bandwidth limits (default) |
+| `seq_sched`                                          | Selects single-threaded execution (default). Mutually exclusive with `par_sched` — calling both panics                                                                    |
+| `par_sched(threads)`                                 | Selects parallel execution with the given number of worker threads. Mutually exclusive with `seq_sched` — calling both panics                                             |
+| `break_link(start, end, pid1, pid2)`                 | Breaks the link between two pids for the given time interval. Requires `FAULT=on`. sequential mode only                                                                   |
+| `isolate(start, end, pid)`                           | Isolates a pid (breaks all its links) for the given time interval. Requires `FAULT=on`. sequential mode only                                                              |
+| `name`                                               | Gives simulation instance the name                                                                                                                                        |
+| `build`                                              | Finalizes configuration and returns a simulation runner                                                                                                                   |
 
 **`SimulationRunner`**
 

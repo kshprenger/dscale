@@ -45,7 +45,12 @@ fn main() {
 
     drop(unbounded);
 
-    let mut bounded = base().vnic_bandwidth(BandwidthConfig::Bounded(1)).build();
+    let mut bounded = base()
+        .vnic_bandwidth(BandwidthConfig::Bounded {
+            inbound: 1,
+            outbound: 1,
+        })
+        .build();
 
     kv::set::<usize>("messages_sent", 0);
     kv::set::<usize>("messages_received", 0);

@@ -21,6 +21,5 @@ fn main() {
     sim.run_full_budget();
 
     let received_count = kv::get::<usize>("broadcast_received");
-    println!(" Broadcast messages received: {received_count}");
     assert_eq!(received_count, 49995);
 }

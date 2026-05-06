@@ -6,9 +6,11 @@ use std::{cmp::Reverse, collections::BinaryHeap};
 
 use crate::{Jiffies, MessagePtr, Pid, TimerId, random::Seed};
 
-pub(crate) enum NetworkFsm {
-    KeepLatency,
-    KeepBandwidth,
+pub(crate) enum NetworkMessageState {
+    Init,
+    AwaitLatency,
+    AwaitSendBandwidth,
+    AwaitRecvBandwidth,
 }
 
 pub(crate) enum Event {
@@ -30,7 +32,7 @@ pub(crate) enum PidEvent {
     Network {
         source: Pid,
         message: MessagePtr,
-        fsm: NetworkFsm,
+        state: NetworkMessageState,
     },
     Timer {
         id: TimerId,

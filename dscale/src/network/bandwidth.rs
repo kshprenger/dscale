@@ -1,58 +1,81 @@
-use crate::{MessagePtr, Pid, jiffy::Jiffies};
+use crate::{Pid, jiffy::Jiffies};
 
 /// Per-process NIC bandwidth configuration.
 #[derive(Clone, Copy, Default)]
 pub enum BandwidthConfig {
-    /// No bandwidth limit (messages are delivered after latency only).
+    /// No bandwidth limit (only network links latency).
     #[default]
     Unbounded,
 
     /// Limits throughput to the given number of bytes per jiffy.
-    Bounded(usize),
+    Bounded { inbound: usize, outbound: usize },
 }
 
 pub(crate) struct Bandwidth {
-    bandwidth: usize,
-    total_pased: Vec<usize>,
+    in_bandwidth: usize,
+    out_bandwidth: usize,
+    in_pased: Vec<usize>,
+    out_pased: Vec<usize>,
 }
 
 impl Bandwidth {
     pub(crate) fn new(bandwidth_type: BandwidthConfig, proc_num: usize) -> Self {
-        let bandwidth = match bandwidth_type {
-            BandwidthConfig::Unbounded => usize::MAX,
-            BandwidthConfig::Bounded(bound) => bound,
+        let (in_bandwidth, out_bandwidth) = match bandwidth_type {
+            BandwidthConfig::Unbounded => (usize::MAX, usize::MAX),
+            BandwidthConfig::Bounded { inbound, outbound } => (inbound, outbound),
         };
 
         Self {
-            bandwidth,
-            total_pased: vec![0; proc_num + 1],
+            in_bandwidth,
+            out_bandwidth,
+            in_pased: vec![0; proc_num],
+            out_pased: vec![0; proc_num],
         }
     }
 
-    pub(crate) fn try_pass(
+    pub(crate) fn try_recv(
         &mut self,
-        message: &MessagePtr,
+        message_size: usize,
         target: Pid,
         now: Jiffies,
     ) -> Option<Jiffies> {
-        if self.bandwidth == usize::MAX {
-            // No bandwidth -> no extra latency
+        if self.in_bandwidth == usize::MAX {
             return None;
         }
 
-        let message_size = message.virtual_size();
+        let new_total = self.in_pased[target] + message_size;
 
-        let new_total = self.total_pased[target] + message_size;
-
-        if new_total > now.0 * self.bandwidth {
-            self.add_passed(message_size, target);
-            return Some(Jiffies(new_total / self.bandwidth));
+        if new_total > now.0 * self.in_bandwidth {
+            return Some(Jiffies(new_total / self.in_bandwidth));
         }
 
         None
     }
 
-    pub(crate) fn add_passed(&mut self, how_much: usize, target: Pid) {
-        self.total_pased[target] += how_much
+    pub(crate) fn try_send(
+        &mut self,
+        message_size: usize,
+        target: Pid,
+        now: Jiffies,
+    ) -> Option<Jiffies> {
+        if self.out_bandwidth == usize::MAX {
+            return None;
+        }
+
+        let new_total = self.out_pased[target] + message_size;
+
+        if new_total > now.0 * self.out_bandwidth {
+            return Some(Jiffies(new_total / self.out_bandwidth));
+        }
+
+        None
+    }
+
+    pub(crate) fn add_in_passed(&mut self, how_much: usize, target: Pid) {
+        self.in_pased[target] += how_much
+    }
+
+    pub(crate) fn add_out_passed(&mut self, how_much: usize, target: Pid) {
+        self.out_pased[target] += how_much
     }
 }

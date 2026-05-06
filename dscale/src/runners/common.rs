@@ -5,11 +5,13 @@ use log::debug;
 use crate::{
     Jiffies, Pid,
     destination::Destination,
-    events::{Event, EventQueue, FaultEvent, InjestableEvents, NetworkFsm, PidEvent, TimedEvent},
+    events::{
+        Event, EventQueue, FaultEvent, InjestableEvents, NetworkMessageState, PidEvent, TimedEvent,
+    },
     global::{self, local_access::InjestableEventBatch},
     list_pool,
     message::MessagePtr,
-    network::{Network, NetworkDecision},
+    network::{Network, NetworkPoll},
     random::Seed,
     runners::fault::FaultState,
 };
@@ -59,7 +61,7 @@ impl RunnerCore {
         pid: Pid,
         pid_event: PidEvent,
     ) -> Option<PidEvent> {
-        let result = match pid_event {
+        match pid_event {
             PidEvent::Start { .. } => return Some(pid_event),
             PidEvent::Network { source, .. } => {
                 if cfg!(fault_enabled) {
@@ -68,16 +70,15 @@ impl RunnerCore {
                         return None;
                     }
                 }
-                self.network.decide(invocation_time, pid, pid_event)
+                match self.network.poll(invocation_time, pid, pid_event) {
+                    NetworkPoll::Await(timed_event) => {
+                        self.event_queue.push(Reverse(timed_event));
+                        None
+                    }
+                    NetworkPoll::Ready(event) => Some(event),
+                }
             }
             PidEvent::Timer { .. } => return Some(pid_event),
-        };
-        match result {
-            NetworkDecision::Keep(timed_event) => {
-                self.event_queue.push(Reverse(timed_event));
-                None
-            }
-            NetworkDecision::Ready(event) => Some(event),
         }
     }
 
@@ -126,18 +127,18 @@ impl RunnerCore {
                     return;
                 }
             }
-            let latency = self.network.compute_latency(source, target);
-            self.event_queue.push(Reverse(TimedEvent {
-                invocation_time: now + latency,
-                event: Event::Pid {
-                    pid: target,
-                    event: PidEvent::Network {
-                        source,
-                        message,
-                        fsm: NetworkFsm::KeepLatency,
-                    },
+            match self.network.poll(
+                now,
+                target,
+                PidEvent::Network {
+                    source,
+                    message,
+                    state: NetworkMessageState::Init,
                 },
-            }));
+            ) {
+                NetworkPoll::Await(event) => self.event_queue.push(Reverse(event)),
+                NetworkPoll::Ready(_) => unreachable!(),
+            }
         };
         match destination {
             Destination::Target(target) => enqueue(source, target, message, &mut self.fault),
