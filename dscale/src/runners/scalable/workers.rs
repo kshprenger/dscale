@@ -90,6 +90,7 @@ impl Workers {
             }
             local_access::done();
         }
+        local_access::reset();
     }
 
     pub(crate) fn num_procs(&self) -> usize {

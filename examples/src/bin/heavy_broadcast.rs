@@ -21,13 +21,13 @@ fn main() {
             .seed(42)
     };
 
-    let k_steps = 50_000;
+    let k_steps = 10_000;
 
-    let mut det = base_sim().seq_sched().build();
+    let mut seq = base_sim().seq_sched().build();
     let start = Instant::now();
-    det.run_steps(k_steps);
+    seq.run_steps(k_steps);
     let det_elapsed = start.elapsed();
-    drop(det);
+    drop(seq);
 
     println!("Sequential: {:?}", det_elapsed);
 
