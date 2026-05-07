@@ -288,12 +288,12 @@ impl SimulationBuilder {
                 runner.seed_events(self.fault_events);
                 Box::new(runner)
             }
-            SimulationFlavor::Par(cores) => {
+            SimulationFlavor::Par(threads) => {
                 assert!(
                     self.fault_events.is_empty(),
                     "Fault injection is not supported in parallel mode"
                 );
-                let workers = Workers::new(procs, cores, self.seed);
+                let workers = Workers::new(procs, threads, self.seed);
                 Box::new(ScalableRunner::new(
                     runner_core,
                     workers,
