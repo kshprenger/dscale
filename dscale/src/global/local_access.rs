@@ -8,7 +8,7 @@ use crate::destination::Destination;
 use crate::events::InjestableEvents;
 use crate::random::{Randomizer, Seed};
 use crate::runners::scalable::task::{TaskId, TaskResult};
-use crate::{MessagePtr, global_unique_id};
+use crate::{MessagePtr, unique_id};
 
 use crate::{Message, Pid, dscale_debug, jiffy::Jiffies, timer::TimerId, topology::GLOBAL_POOL};
 
@@ -69,7 +69,7 @@ impl LocalAccess {
     }
 
     fn schedule_timer_after(&mut self, after: Jiffies) -> TimerId {
-        let timer_id = global_unique_id();
+        let timer_id = unique_id();
         self.scheduled_events.push(InjestableEvents::TimerEvent {
             pid: self.pid,
             id: timer_id,

@@ -22,4 +22,4 @@ pub use local_access::send_to;
 
 pub use shared_access::list_pool;
 pub(crate) use shared_access::setup_shared_access;
-pub use tso::global_unique_id;
+pub use tso::unique_id;

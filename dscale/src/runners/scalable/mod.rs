@@ -13,13 +13,13 @@ use crossbeam_channel::RecvError;
 use crate::{
     Pid,
     events::{Event, PidEvent},
-    global_unique_id,
     jiffy::Jiffies,
     runners::{
         RunStatus, SimulationRunner,
         common::RunnerCore,
         scalable::task::{TaskId, TaskIndex, TaskResult},
     },
+    unique_id,
 };
 
 pub(crate) struct ScalableRunner {
@@ -51,7 +51,7 @@ impl ScalableRunner {
     fn ensure_started(&mut self) {
         if self.core.mark_started() {
             for pid in 0..self.workers.num_procs() {
-                let task_id = (Jiffies(0), global_unique_id());
+                let task_id = (Jiffies(0), unique_id());
                 self.schedule(
                     task_id,
                     pid,
@@ -199,7 +199,7 @@ impl ScalableRunner {
                     self.core.handle_fault_event(event);
                 }
                 Event::Pid { pid, event } => {
-                    let task_id = (t, global_unique_id());
+                    let task_id = (t, unique_id());
                     if let Some(event) = self.core.handle_pid_event(t, pid, event) {
                         self.schedule(task_id, pid, event);
                     }

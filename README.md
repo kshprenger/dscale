@@ -209,7 +209,7 @@ These functions are available globally but must be called within the context of 
 | `now`                   | Returns the current simulation time                                  |
 | `list_pool`             | Returns a slice of all processes pids in a pool                      |
 | `choose_from_pool`      | Picks a random process pid from a named pool                         |
-| `global_unique_id`      | Generates a globally unique monotonic ID                             |
+| `unique_id`             | Generates a globally unique monotonic ID                             |
 
 ### Key-Value Store (`dscale::global::kv`)
 

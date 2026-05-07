@@ -43,7 +43,6 @@ pub use simulation_builder::SimulationBuilder;
 pub use global::broadcast;
 pub use global::broadcast_within_pool;
 pub use global::choose_from_pool;
-pub use global::global_unique_id;
 pub use global::list_pool;
 pub use global::now;
 pub use global::pid;
@@ -51,6 +50,7 @@ pub use global::schedule_timer_after;
 pub use global::send_random;
 pub use global::send_random_from_pool;
 pub use global::send_to;
+pub use global::unique_id;
 
 pub use network::BandwidthConfig;
 
