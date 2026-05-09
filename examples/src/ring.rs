@@ -1,6 +1,7 @@
 use dscale::{global::kv, *};
 
-#[derive(Clone, Eq, PartialEq, PartialOrd, Ord)]
+pub const RING_POOL_NAME: &str = "pool";
+
 pub struct RingMessage {}
 
 impl Message for RingMessage {}
@@ -12,7 +13,7 @@ pub struct Ring {
 
 impl Process for Ring {
     fn on_start(&mut self, _seed: Seed) {
-        self.ring_size = list_pool("RingPool").len();
+        self.ring_size = list_pool(RING_POOL_NAME).len();
         if pid() == 0 {
             self.pass_next();
         }

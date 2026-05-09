@@ -1,8 +1,9 @@
 use dscale::{global::kv, *};
 
-#[derive(Clone, Eq, PartialEq, PartialOrd, Ord)]
+pub const PINGERS_POOL_NAME: &str = "pingers";
+pub const PONGERS_POOL_NAME: &str = "pongers";
+
 pub struct Ping;
-#[derive(Clone, Eq, PartialEq, PartialOrd, Ord)]
 pub struct Pong;
 
 impl Message for Ping {}
@@ -13,13 +14,13 @@ pub struct PingProcess {}
 
 impl Process for PingProcess {
     fn on_start(&mut self, _seed: Seed) {
-        send_random_from_pool("Pongers", Ping);
+        send_random_from_pool(PONGERS_POOL_NAME, Ping);
         kv::modify::<usize>("pings", |p| *p += 1);
     }
 
     fn on_message(&mut self, _from: Pid, message: MessagePtr) {
         let _ = message.is::<Pong>();
-        send_random_from_pool("Pongers", Ping);
+        send_random_from_pool(PONGERS_POOL_NAME, Ping);
         kv::modify::<usize>("pings", |p| *p += 1);
     }
 
@@ -34,7 +35,7 @@ impl Process for PongProcess {
 
     fn on_message(&mut self, _from: Pid, message: MessagePtr) {
         let _ = message.is::<Ping>();
-        send_random_from_pool("Pingers", Pong);
+        send_random_from_pool(PINGERS_POOL_NAME, Pong);
         kv::modify::<usize>("pongs", |p| *p += 1);
     }
 

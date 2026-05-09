@@ -1,16 +1,16 @@
 use std::time::Instant;
 
 use dscale::{global::kv, *};
-use examples::ring::Ring;
+use examples::ring::{RING_POOL_NAME, Ring};
 
 fn main() {
     let ring_size = 1000;
 
     let mut sim = SimulationBuilder::default()
-        .add_pool::<Ring>("RingPool", ring_size)
+        .add_pool::<Ring>(RING_POOL_NAME, ring_size)
         .vnic_bandwidth(BandwidthConfig::Unbounded)
         .within_pool_latency(
-            "RingPool",
+            RING_POOL_NAME,
             Distr::Uniform {
                 low: Jiffies(1),
                 high: Jiffies(10),
@@ -34,7 +34,7 @@ fn main() {
     );
 
     println!(
-        "DScale performance: steps/sec {:.2}",
+        "DScale sequential performance: steps/sec {:.2}",
         kv::get::<usize>("passes") as f64 / elapsed.as_secs_f64()
     );
 }

@@ -1,6 +1,5 @@
 use dscale::{global::kv, *};
 
-#[derive(Clone, Eq, PartialEq, PartialOrd, Ord)]
 pub enum LazyPingPongMessage {
     Ping,
     DelayedPong,
@@ -8,30 +7,17 @@ pub enum LazyPingPongMessage {
 
 impl Message for LazyPingPongMessage {}
 
+#[derive(Default)]
 pub struct LazyPingPong {
     heartbeat_timer: usize,
     ping_count: usize,
 }
 
-impl Default for LazyPingPong {
-    fn default() -> Self {
-        Self {
-            heartbeat_timer: 0,
-            ping_count: 0,
-        }
-    }
-}
-
 impl Process for LazyPingPong {
     fn on_start(&mut self, _seed: Seed) {
-        dscale_debug!("Starting timer demo process");
-
         let timer_id = schedule_timer_after(Jiffies(1000));
         self.heartbeat_timer = timer_id;
-        dscale_debug!(
-            "Scheduled heartbeat timer {} to fire in 1000 jiffies",
-            timer_id
-        );
+        dscale_debug!("Scheduled heartbeat timer {timer_id} to fire in 1000 jiffies",);
 
         if pid() == 0 {
             send_to(1, LazyPingPongMessage::Ping);
@@ -43,15 +29,15 @@ impl Process for LazyPingPong {
 
         match m {
             LazyPingPongMessage::Ping => {
-                dscale_debug!("Received Ping from Process {}", from);
+                dscale_debug!("Received Ping from Process {from}");
                 kv::modify::<usize>("pings_received", |count| *count += 1);
 
                 let timer_id = schedule_timer_after(Jiffies(500));
-                dscale_debug!("Scheduling delayed pong response with timer {}", timer_id);
+                dscale_debug!("Scheduling delayed pong response with timer {timer_id}");
             }
 
             LazyPingPongMessage::DelayedPong => {
-                dscale_debug!("Received DelayedPong from Process {}", from);
+                dscale_debug!("Received DelayedPong from Process {from}");
                 kv::modify::<usize>("pongs_received", |count| *count += 1);
 
                 self.ping_count += 1;

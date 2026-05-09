@@ -1,6 +1,5 @@
 use dscale::{global::kv, *};
 
-#[derive(Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 pub struct DataMessage {
     pub real_payload: u64,
 }
@@ -16,12 +15,11 @@ pub struct Sender {}
 
 impl Process for Sender {
     fn on_start(&mut self, _seed: Seed) {
-        // Start sending immediately
         schedule_timer_after(Jiffies(1));
     }
 
     fn on_message(&mut self, _from: Pid, _message: MessagePtr) {
-        // Sender doesn't receive messages
+        unreachable!()
     }
 
     fn on_timer(&mut self, _id: TimerId) {

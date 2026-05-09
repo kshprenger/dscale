@@ -3,27 +3,28 @@ use examples::bandwidth::{Receiver, Sender};
 
 fn main() {
     let base = || {
+        let (send_pool, recv_pool) = ("senders", "receivers");
         SimulationBuilder::default()
-            .add_pool::<Sender>("Senders", 1)
-            .add_pool::<Receiver>("Receivers", 1)
+            .add_pool::<Sender>(send_pool, 1)
+            .add_pool::<Receiver>(recv_pool, 1)
             .vnic_bandwidth(BandwidthConfig::Unbounded)
             .within_pool_latency(
-                "Senders",
+                send_pool,
                 Distr::Uniform {
                     low: Jiffies(10),
                     high: Jiffies(10),
                 },
             )
             .within_pool_latency(
-                "Receivers",
+                recv_pool,
                 Distr::Uniform {
                     low: Jiffies(10),
                     high: Jiffies(10),
                 },
             )
             .between_pool_latency(
-                "Senders",
-                "Receivers",
+                send_pool,
+                recv_pool,
                 Distr::Uniform {
                     low: Jiffies(10),
                     high: Jiffies(10),
@@ -34,35 +35,36 @@ fn main() {
             .seed(42)
     };
 
-    let mut unbounded = base().vnic_bandwidth(BandwidthConfig::Unbounded).build();
+    let (recv_bounded, recv_unbouded): (usize, usize);
 
-    kv::set::<usize>("messages_sent", 0);
-    kv::set::<usize>("messages_received", 0);
+    {
+        let mut unbounded = base().vnic_bandwidth(BandwidthConfig::Unbounded).build();
 
-    unbounded.run_full_budget();
+        kv::set::<usize>("messages_sent", 0);
+        kv::set::<usize>("messages_received", 0);
 
-    let received_unbouded = kv::get::<usize>("messages_received");
+        unbounded.run_full_budget();
 
-    drop(unbounded);
+        recv_unbouded = kv::get::<usize>("messages_received");
+    }
 
-    let mut bounded = base()
-        .vnic_bandwidth(BandwidthConfig::Bounded {
-            inbound: 1,
-            outbound: 1,
-        })
-        .build();
+    {
+        let mut bounded = base()
+            .vnic_bandwidth(BandwidthConfig::Bounded {
+                inbound: 1,
+                outbound: 1,
+            })
+            .build();
+        kv::set::<usize>("messages_sent", 0);
+        kv::set::<usize>("messages_received", 0);
 
-    kv::set::<usize>("messages_sent", 0);
-    kv::set::<usize>("messages_received", 0);
+        bounded.run_full_budget();
 
-    bounded.run_full_budget();
-
-    let received_bounded = kv::get::<usize>("messages_received");
-
-    drop(bounded);
+        recv_bounded = kv::get::<usize>("messages_received");
+    }
 
     assert!(
-        received_bounded < received_unbouded,
-        "Bounded: {received_bounded} should receive fewer messages than unbounded: {received_unbouded}",
+        recv_bounded < recv_unbouded,
+        "Bounded: {recv_bounded} should receive fewer messages than unbounded: {recv_unbouded}",
     );
 }

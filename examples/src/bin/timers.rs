@@ -2,11 +2,13 @@ use dscale::{global::kv, *};
 use examples::timers::LazyPingPong;
 
 fn main() {
+    let pool_name = "pool";
+
     let mut sim = SimulationBuilder::default()
-        .add_pool::<LazyPingPong>("TimerDemoPool", 2)
+        .add_pool::<LazyPingPong>(pool_name, 2)
         .vnic_bandwidth(BandwidthConfig::Unbounded)
         .within_pool_latency(
-            "TimerDemoPool",
+            pool_name,
             Distr::Uniform {
                 low: Jiffies(10),
                 high: Jiffies(50),

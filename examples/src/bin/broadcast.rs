@@ -3,12 +3,13 @@ use examples::broadcast::BroadcastProcess;
 
 fn main() {
     kv::set::<usize>("broadcast_received", 0);
+    let pool_name = "pool";
 
     let mut sim = SimulationBuilder::default()
-        .add_pool::<BroadcastProcess>("BroadcastPool", 5)
+        .add_pool::<BroadcastProcess>(pool_name, 5)
         .vnic_bandwidth(BandwidthConfig::Unbounded)
         .within_pool_latency(
-            "BroadcastPool",
+            pool_name,
             Distr::Uniform {
                 low: Jiffies(0),
                 high: Jiffies(10),

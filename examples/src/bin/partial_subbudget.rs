@@ -1,14 +1,17 @@
 use dscale::{global::kv, *};
-use examples::ring::Ring;
+use examples::ring::{RING_POOL_NAME, Ring};
 
 fn main() {
     let mut sim = SimulationBuilder::default()
-        .add_pool::<Ring>("RingPool", 100)
+        .add_pool::<Ring>(RING_POOL_NAME, 100)
         .vnic_bandwidth(BandwidthConfig::Unbounded)
-        .within_pool_latency("RingPool",   Distr::Uniform {
-            low: Jiffies(1),
-            high: Jiffies(10),
-        },)
+        .within_pool_latency(
+            RING_POOL_NAME,
+            Distr::Uniform {
+                low: Jiffies(1),
+                high: Jiffies(10),
+            },
+        )
         .time_budget(Jiffies(1_000_000))
         .seq_sched()
         .seed(42)

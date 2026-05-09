@@ -1,6 +1,5 @@
 use dscale::{global::kv, *};
 
-#[derive(Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 pub struct BroadcastMessage {
     pub data: u64,
 }

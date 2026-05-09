@@ -4,7 +4,6 @@ use dscale::{global::kv, *};
 
 pub const WORK_DURATION_KEY: &str = "work_duration";
 
-#[derive(Clone, Eq, PartialEq, PartialOrd, Ord)]
 pub struct SomeMessage {}
 
 impl Message for SomeMessage {}
