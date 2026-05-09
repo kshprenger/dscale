@@ -11,7 +11,7 @@ impl Message for Pong {}
 #[derive(Default)]
 pub struct PingProcess {}
 
-impl ProcessHandle for PingProcess {
+impl Process for PingProcess {
     fn on_start(&mut self, _seed: Seed) {
         send_random_from_pool("Pongers", Ping);
         kv::modify::<usize>("pings", |p| *p += 1);
@@ -29,7 +29,7 @@ impl ProcessHandle for PingProcess {
 #[derive(Default)]
 pub struct PongProcess {}
 
-impl ProcessHandle for PongProcess {
+impl Process for PongProcess {
     fn on_start(&mut self, _seed: Seed) {}
 
     fn on_message(&mut self, _from: Pid, message: MessagePtr) {

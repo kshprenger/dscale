@@ -41,16 +41,16 @@ impl Message for MyMessage {}
 
 ### 3. Implement Process Logic
 
-Implement `ProcessHandle` to define how your process reacts to initialization, messages, and timers.
+Implement `Process` to define how your process reacts to initialization, messages, and timers.
 
 ```rust
-use dscale::{ProcessHandle, Pid, MessagePtr, TimerId, Jiffies};
+use dscale::{Process, Pid, MessagePtr, TimerId, Jiffies};
 use dscale::{broadcast, send_to, schedule_timer_after, pid, dscale_debug};
 
 #[derive(Default)]
 struct MyProcess;
 
-impl ProcessHandle for MyProcess {
+impl Process for MyProcess {
     fn on_start(&mut self, _seed: Seed) {
         schedule_timer_after(Jiffies(100));
     }

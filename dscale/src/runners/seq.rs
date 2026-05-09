@@ -1,21 +1,21 @@
 use std::cmp::Reverse;
 
 use crate::{
-    Jiffies, Pid, ProcessHandle,
+    Jiffies, Pid, Process,
     events::{Event, PidEvent, TimedEvent},
     global::local_access::{self, setup_local_access},
-    process_handle::ProcessHandlePtr,
+    process_handle::ProcessPtr,
     random::Seed,
     runners::{RunStatus, SimulationRunner, common::RunnerCore},
 };
 
 pub(crate) struct SeqRunner {
     core: RunnerCore,
-    procs: Vec<ProcessHandlePtr>,
+    procs: Vec<ProcessPtr>,
 }
 
 impl SeqRunner {
-    pub(crate) fn new(core: RunnerCore, procs: Vec<ProcessHandlePtr>, seed: Seed) -> Self {
+    pub(crate) fn new(core: RunnerCore, procs: Vec<ProcessPtr>, seed: Seed) -> Self {
         setup_local_access(seed, None);
         Self { core, procs }
     }

@@ -9,7 +9,7 @@ pub type Pid = usize;
 /// Each process reacts to three kinds of events: startup, incoming messages,
 /// and timer firings. Inside any handler you may call the global interaction
 /// functions ([`crate::send_to`], [`crate::broadcast`], [`crate::schedule_timer_after`], etc.).
-pub trait ProcessHandle {
+pub trait Process {
     /// Called once when the simulation starts, before any messages are delivered. Provides simulation seed for process.
     fn on_start(&mut self, seed: Seed);
 
@@ -20,7 +20,7 @@ pub trait ProcessHandle {
     fn on_timer(&mut self, id: TimerId);
 }
 
-impl<T: ProcessHandle + ?Sized> ProcessHandle for Box<T> {
+impl<T: Process + ?Sized> Process for Box<T> {
     fn on_start(&mut self, seed: Seed) {
         (**self).on_start(seed)
     }
@@ -34,4 +34,4 @@ impl<T: ProcessHandle + ?Sized> ProcessHandle for Box<T> {
     }
 }
 
-pub(crate) type ProcessHandlePtr = Box<dyn ProcessHandle + Send>;
+pub(crate) type ProcessPtr = Box<dyn Process + Send>;

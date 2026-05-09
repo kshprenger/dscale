@@ -123,7 +123,7 @@ pub(crate) fn take_events() -> InjestableEventBatch {
 }
 
 /// Schedules a timer for the current process, firing after the given delay.
-/// Returns a [`TimerId`] that will be passed to [`crate::ProcessHandle::on_timer`].
+/// Returns a [`TimerId`] that will be passed to [`crate::Process::on_timer`].
 pub fn schedule_timer_after(after: Jiffies) -> TimerId {
     dscale_debug!("[Access] scheduling timer after {after}");
     with_local_access(|access| access.schedule_timer_after(after))

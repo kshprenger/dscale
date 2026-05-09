@@ -14,7 +14,7 @@ pub struct HeavyProcess {
     work_duration: Duration,
 }
 
-impl ProcessHandle for HeavyProcess {
+impl Process for HeavyProcess {
     fn on_start(&mut self, _seed: Seed) {
         self.work_duration = kv::get::<Duration>(WORK_DURATION_KEY);
         schedule_timer_after(Jiffies(100));

@@ -10,7 +10,7 @@ pub struct Ring {
     ring_size: usize,
 }
 
-impl ProcessHandle for Ring {
+impl Process for Ring {
     fn on_start(&mut self, _seed: Seed) {
         self.ring_size = list_pool("RingPool").len();
         if pid() == 0 {

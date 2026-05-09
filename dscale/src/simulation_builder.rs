@@ -3,10 +3,10 @@ use std::collections::{HashMap, HashSet};
 use std::cmp::Reverse;
 
 use crate::Threads;
-use crate::process_handle::ProcessHandlePtr;
+use crate::process_handle::ProcessPtr;
 use crate::runners::scalable::Workers;
 use crate::{
-    Pid, ProcessHandle,
+    Pid, Process,
     events::{Event, FaultEvent, TimedEvent},
     global,
     jiffy::Jiffies,
@@ -26,7 +26,7 @@ pub struct SimulationBuilder {
     seed: Seed,
     time_budget: Jiffies,
     next_pid: usize,
-    handles: Vec<Option<ProcessHandlePtr>>,
+    handles: Vec<Option<ProcessPtr>>,
     pools: HashMap<String, Vec<Pid>>,
     latency_topology: LatencyTopology,
     configured_pairs: HashSet<(String, String)>,
@@ -59,7 +59,7 @@ impl Default for SimulationBuilder {
 impl SimulationBuilder {
     /// Creates a named pool of `size` processes of type `P`.
     /// Every process is also added to [`GLOBAL_POOL`].
-    pub fn add_pool<P: ProcessHandle + Default + Send + 'static>(
+    pub fn add_pool<P: Process + Default + Send + 'static>(
         mut self,
         name: &str,
         size: usize,
@@ -275,10 +275,10 @@ impl SimulationBuilder {
 
         global::setup_shared_access(topology);
 
-        let procs: Vec<ProcessHandlePtr> = self
+        let procs: Vec<ProcessPtr> = self
             .handles
             .into_iter()
-            .map(|opt| opt.expect("uninitialized process slot") as ProcessHandlePtr)
+            .map(|opt| opt.expect("uninitialized process slot") as ProcessPtr)
             .collect();
         let runner_core = RunnerCore::new(self.seed, network, self.time_budget, procs.len());
 

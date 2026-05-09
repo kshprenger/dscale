@@ -1,8 +1,8 @@
 use crate::{
-    Pid, ProcessHandle,
+    Pid, Process,
     events::PidEvent,
     global::local_access::{self, setup_local_access},
-    process_handle::ProcessHandlePtr,
+    process_handle::ProcessPtr,
     random::Seed,
     runners::scalable::{
         task::{TaskId, TaskResult},
@@ -30,14 +30,14 @@ pub(crate) struct Workers {
 }
 
 impl Workers {
-    pub(crate) fn new(procs: Vec<ProcessHandlePtr>, threads: Threads, seed: Seed) -> Self {
+    pub(crate) fn new(procs: Vec<ProcessPtr>, threads: Threads, seed: Seed) -> Self {
         let num_procs = procs.len();
         let threads_number: usize = threads.into();
         log::warn!("Using {threads_number} threads for simulation");
 
         let (result_tx, result_rx) = crossbeam_channel::bounded::<TaskResult>(4 * num_procs);
 
-        let mut per_thread: Vec<Vec<(usize, ProcessHandlePtr)>> =
+        let mut per_thread: Vec<Vec<(usize, ProcessPtr)>> =
             (0..threads_number).map(|_| Vec::new()).collect();
 
         for (global_id, proc) in procs.into_iter().enumerate() {
@@ -68,7 +68,7 @@ impl Workers {
         seed: Seed,
         work_rx: Receiver<WorkItem>,
         result_tx: Sender<TaskResult>,
-        mut procs: Vec<(usize, ProcessHandlePtr)>,
+        mut procs: Vec<(usize, ProcessPtr)>,
     ) {
         setup_local_access(seed, Some(result_tx));
         while let Ok(WorkItem {

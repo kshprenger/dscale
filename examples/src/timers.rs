@@ -22,7 +22,7 @@ impl Default for LazyPingPong {
     }
 }
 
-impl ProcessHandle for LazyPingPong {
+impl Process for LazyPingPong {
     fn on_start(&mut self, _seed: Seed) {
         dscale_debug!("Starting timer demo process");
 

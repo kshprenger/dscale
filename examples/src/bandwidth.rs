@@ -14,7 +14,7 @@ impl Message for DataMessage {
 #[derive(Default)]
 pub struct Sender {}
 
-impl ProcessHandle for Sender {
+impl Process for Sender {
     fn on_start(&mut self, _seed: Seed) {
         // Start sending immediately
         schedule_timer_after(Jiffies(1));
@@ -33,7 +33,7 @@ impl ProcessHandle for Sender {
 #[derive(Default)]
 pub struct Receiver {}
 
-impl ProcessHandle for Receiver {
+impl Process for Receiver {
     fn on_start(&mut self, _seed: Seed) {}
 
     fn on_message(&mut self, _from: Pid, message: MessagePtr) {
