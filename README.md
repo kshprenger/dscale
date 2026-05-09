@@ -267,5 +267,6 @@ You can find usage examples [here](https://codeberg.org/kshprenger/dscale/src/br
 - https://gitlab.com/whirl-framework
 - https://github.com/jepsen-io/maelstrom
 - https://github.com/systems-group/anysystem
-- https://www.open-mpi.org
 - https://www.nsnam.org
+- https://omnetpp.org
+- https://peersim.sourceforge.net
