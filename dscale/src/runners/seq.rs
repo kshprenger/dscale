@@ -91,7 +91,7 @@ impl SeqRunner {
             PidEvent::Start { base_seed } => {
                 self.procs[pid].on_start(base_seed + pid as u64); // Change seed a little bit and prevent resonance
             }
-            PidEvent::Network {
+            PidEvent::Message {
                 source, message, ..
             } => {
                 self.procs[pid].on_message(source, message);

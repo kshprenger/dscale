@@ -9,7 +9,7 @@ use crate::GLOBAL_POOL;
 use crate::Jiffies;
 use crate::Pid;
 use crate::events::Event;
-use crate::events::NetworkMessageState;
+use crate::events::MessageState;
 use crate::events::PidEvent;
 use crate::events::TimedEvent;
 use crate::network::bandwidth::Bandwidth;
@@ -49,12 +49,12 @@ impl Network {
         event: PidEvent,
     ) -> NetworkPoll {
         match event {
-            PidEvent::Network {
+            PidEvent::Message {
                 message,
                 state,
                 source,
             } => match state {
-                NetworkMessageState::Init => {
+                MessageState::Init => {
                     let message_size = message.virtual_size();
                     let (state, extra_latency) =
                         match self.bandwidth.try_send(message_size, pid, invocation_time) {
@@ -63,20 +63,19 @@ impl Network {
                                 // If message passed send bandwidth constraint
                                 // We can schedule it in AwaitLatency state.
                                 (
-                                    NetworkMessageState::AwaitLatency,
+                                    MessageState::AwaitLatency,
                                     self.latency.random_latency(source, pid),
                                 )
                             }
-                            Some(extra_bandwidth_latency) => (
-                                NetworkMessageState::AwaitSendBandwidth,
-                                extra_bandwidth_latency,
-                            ),
+                            Some(extra_bandwidth_latency) => {
+                                (MessageState::AwaitSendBandwidth, extra_bandwidth_latency)
+                            }
                         };
                     NetworkPoll::Await(TimedEvent {
                         invocation_time: invocation_time + extra_latency,
                         event: Event::Pid {
                             pid,
-                            event: PidEvent::Network {
+                            event: PidEvent::Message {
                                 source,
                                 message,
                                 state,
@@ -84,27 +83,27 @@ impl Network {
                         },
                     })
                 }
-                NetworkMessageState::AwaitSendBandwidth => {
+                MessageState::AwaitSendBandwidth => {
                     self.bandwidth.add_out_passed(message.virtual_size(), pid);
                     let latency = self.latency.random_latency(source, pid);
                     NetworkPoll::Await(TimedEvent {
                         invocation_time: invocation_time + latency,
                         event: Event::Pid {
                             pid,
-                            event: PidEvent::Network {
+                            event: PidEvent::Message {
                                 source,
                                 message,
-                                state: NetworkMessageState::AwaitLatency,
+                                state: MessageState::AwaitLatency,
                             },
                         },
                     })
                 }
-                NetworkMessageState::AwaitLatency => {
+                MessageState::AwaitLatency => {
                     let message_size = message.virtual_size();
                     match self.bandwidth.try_recv(message_size, pid, invocation_time) {
                         None => {
                             self.bandwidth.add_in_passed(message_size, pid);
-                            NetworkPoll::Ready(PidEvent::Network {
+                            NetworkPoll::Ready(PidEvent::Message {
                                 message,
                                 state,
                                 source,
@@ -114,18 +113,18 @@ impl Network {
                             invocation_time: invocation_time + additional_latency,
                             event: Event::Pid {
                                 pid,
-                                event: PidEvent::Network {
+                                event: PidEvent::Message {
                                     source,
                                     message,
-                                    state: NetworkMessageState::AwaitRecvBandwidth,
+                                    state: MessageState::AwaitRecvBandwidth,
                                 },
                             },
                         }),
                     }
                 }
-                NetworkMessageState::AwaitRecvBandwidth => {
+                MessageState::AwaitRecvBandwidth => {
                     self.bandwidth.add_in_passed(message.virtual_size(), pid);
-                    NetworkPoll::Ready(PidEvent::Network {
+                    NetworkPoll::Ready(PidEvent::Message {
                         message,
                         state,
                         source,

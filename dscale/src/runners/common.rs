@@ -5,10 +5,8 @@ use log::debug;
 use crate::{
     Jiffies, Pid,
     destination::Destination,
-    events::{
-        Event, EventQueue, FaultEvent, InjestableEvents, NetworkMessageState, PidEvent, TimedEvent,
-    },
-    global::{self, local_access::InjestableEventBatch},
+    events::{Event, EventQueue, FaultEvent, IngestableEvents, MessageState, PidEvent, TimedEvent},
+    global::{self, local_access::IngestableEventBatch},
     list_pool,
     message::MessagePtr,
     network::{Network, NetworkPoll},
@@ -63,7 +61,7 @@ impl RunnerCore {
     ) -> Option<PidEvent> {
         match pid_event {
             PidEvent::Start { .. } => return Some(pid_event),
-            PidEvent::Network { source, .. } => {
+            PidEvent::Message { source, .. } => {
                 match self.network.poll(invocation_time, pid, pid_event) {
                     NetworkPoll::Await(timed_event) => {
                         self.event_queue.push(Reverse(timed_event));
@@ -91,16 +89,16 @@ impl RunnerCore {
         }
     }
 
-    pub fn resolve_events(&mut self, events: InjestableEventBatch) {
+    pub fn resolve_events(&mut self, events: IngestableEventBatch) {
         let now = self.clock.now();
         for event in events {
             match event {
-                InjestableEvents::NetworkEvent {
+                IngestableEvents::Message {
                     source,
                     destination,
                     message,
                 } => self.resolve_network_event(now, source, destination, message),
-                InjestableEvents::TimerEvent {
+                IngestableEvents::Timer {
                     pid,
                     id,
                     fire_after,
@@ -128,10 +126,10 @@ impl RunnerCore {
             match self.network.poll(
                 now,
                 target,
-                PidEvent::Network {
+                PidEvent::Message {
                     source,
                     message,
-                    state: NetworkMessageState::Init,
+                    state: MessageState::Init,
                 },
             ) {
                 NetworkPoll::Await(event) => self.event_queue.push(Reverse(event)),

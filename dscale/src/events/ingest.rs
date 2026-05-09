@@ -2,13 +2,13 @@ use crate::{Jiffies, MessagePtr, Pid, TimerId, destination::Destination};
 
 // Produces by processes
 #[derive(Clone)]
-pub(crate) enum InjestableEvents {
-    NetworkEvent {
+pub(crate) enum IngestableEvents {
+    Message {
         source: Pid,
         destination: Destination,
         message: MessagePtr,
     },
-    TimerEvent {
+    Timer {
         pid: Pid,
         id: TimerId,
         fire_after: Jiffies,

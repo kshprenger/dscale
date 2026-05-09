@@ -1,12 +1,12 @@
 pub(crate) mod ingest;
 
-pub(crate) use ingest::InjestableEvents;
+pub(crate) use ingest::IngestableEvents;
 
 use std::{cmp::Reverse, collections::BinaryHeap};
 
 use crate::{Jiffies, MessagePtr, Pid, TimerId, random::Seed};
 
-pub(crate) enum NetworkMessageState {
+pub(crate) enum MessageState {
     Init,
     AwaitLatency,
     AwaitSendBandwidth,
@@ -29,10 +29,10 @@ pub(crate) enum PidEvent {
     Start {
         base_seed: Seed,
     },
-    Network {
+    Message {
         source: Pid,
         message: MessagePtr,
-        state: NetworkMessageState,
+        state: MessageState,
     },
     Timer {
         id: TimerId,

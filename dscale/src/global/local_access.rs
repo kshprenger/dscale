@@ -5,7 +5,7 @@ use crossbeam_channel::Sender;
 use smallvec::SmallVec;
 
 use crate::destination::Destination;
-use crate::events::InjestableEvents;
+use crate::events::IngestableEvents;
 use crate::random::{Randomizer, Seed};
 use crate::runners::scalable::task::{TaskId, TaskResult};
 use crate::{MessagePtr, unique_id};
@@ -14,7 +14,7 @@ use crate::{Message, Pid, dscale_debug, jiffy::Jiffies, timer::TimerId, topology
 
 const PREDICTION_SCHEDULED_PER_STEP: usize = 2;
 
-pub(crate) type InjestableEventBatch = SmallVec<[InjestableEvents; PREDICTION_SCHEDULED_PER_STEP]>;
+pub(crate) type IngestableEventBatch = SmallVec<[IngestableEvents; PREDICTION_SCHEDULED_PER_STEP]>;
 
 thread_local! {
     pub(crate) static LOCAL_ACCESS: RefCell<LocalAccess> = RefCell::new(LocalAccess::default());
@@ -37,13 +37,13 @@ pub(crate) struct LocalAccess {
     current_task: TaskId,
     now: Jiffies,
     random: Randomizer,
-    scheduled_events: InjestableEventBatch,
+    scheduled_events: IngestableEventBatch,
     coordinator: Option<Sender<TaskResult>>,
 }
 
 impl LocalAccess {
     fn broadcast_within_pool(&mut self, pool_name: &'static str, message: impl Message + 'static) {
-        self.scheduled_events.push(InjestableEvents::NetworkEvent {
+        self.scheduled_events.push(IngestableEvents::Message {
             source: self.pid,
             destination: Destination::Pool(pool_name),
             message: MessagePtr::new(message),
@@ -51,7 +51,7 @@ impl LocalAccess {
     }
 
     fn send_to(&mut self, pid: Pid, message: impl Message + 'static) {
-        self.scheduled_events.push(InjestableEvents::NetworkEvent {
+        self.scheduled_events.push(IngestableEvents::Message {
             source: self.pid,
             destination: Destination::Target(pid),
             message: MessagePtr::new(message),
@@ -70,7 +70,7 @@ impl LocalAccess {
 
     fn schedule_timer_after(&mut self, after: Jiffies) -> TimerId {
         let timer_id = unique_id();
-        self.scheduled_events.push(InjestableEvents::TimerEvent {
+        self.scheduled_events.push(IngestableEvents::Timer {
             pid: self.pid,
             id: timer_id,
             fire_after: after,
@@ -90,7 +90,7 @@ impl LocalAccess {
             });
     }
 
-    fn take_events(&mut self) -> InjestableEventBatch {
+    fn take_events(&mut self) -> IngestableEventBatch {
         mem::take(&mut self.scheduled_events)
     }
 
@@ -118,7 +118,7 @@ pub(crate) fn done() {
     with_local_access(|access| access.done());
 }
 
-pub(crate) fn take_events() -> InjestableEventBatch {
+pub(crate) fn take_events() -> IngestableEventBatch {
     with_local_access(|access| access.take_events())
 }
 
