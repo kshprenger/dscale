@@ -1,4 +1,7 @@
-use std::time::{Duration, Instant};
+use std::{
+    iter::once,
+    time::{Duration, Instant},
+};
 
 use dscale::{global::kv, *};
 use examples::heavy_broadcast::{HeavyProcess, WORK_DURATION_KEY};
@@ -23,7 +26,7 @@ fn main() {
             .seed(42)
     };
 
-    (0..=10).map(|i| 2_u64.pow(i)).for_each(|i| {
+    once(0).chain((0..=10).map(|i| 2_u64.pow(i))).for_each(|i| {
         let (seq_elapsed, par_elapsed): (Duration, Duration);
 
         {
