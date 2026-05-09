@@ -88,6 +88,7 @@ fn main() {
         })
         .vnic_bandwidth(BandwidthConfig::Bounded{inbound: 1000, outbound: 1000})
         .time_budget(Jiffies(1_000_000))
+        .name("My simulation optional name")
         .seq_sched()
         .build();
 
