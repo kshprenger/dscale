@@ -10,7 +10,7 @@ pub struct LazyHeap<T: Ord + Hash + Eq + Clone> {
 impl<T: Ord + Hash + Eq + Clone> LazyHeap<T> {
     pub fn new(prealloc_size: usize) -> Self {
         LazyHeap {
-            heap: BinaryHeap::with_capacity(prealloc_size),
+            heap: BinaryHeap::with_capacity(prealloc_size.next_power_of_two()),
             tombstones: FxHashMap::default(),
         }
     }

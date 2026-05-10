@@ -35,7 +35,8 @@ impl Workers {
         let threads_number: usize = threads.into();
         log::warn!("Using {threads_number} threads for simulation");
 
-        let (result_tx, result_rx) = crossbeam_channel::bounded::<TaskResult>(4 * num_procs);
+        let (result_tx, result_rx) =
+            crossbeam_channel::bounded::<TaskResult>((4 * num_procs).next_power_of_two());
 
         let mut per_thread: Vec<Vec<(usize, ProcessPtr)>> =
             (0..threads_number).map(|_| Vec::new()).collect();
@@ -47,7 +48,7 @@ impl Workers {
         let thread_handles = per_thread
             .into_iter()
             .map(|owned_procs| {
-                let (work_tx, work_rx) = crossbeam_channel::bounded::<WorkItem>(100);
+                let (work_tx, work_rx) = crossbeam_channel::bounded::<WorkItem>(256);
                 let result_tx = result_tx.clone();
 
                 let join =

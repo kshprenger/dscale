@@ -59,9 +59,8 @@ impl Network {
                     let (state, extra_latency) =
                         match self.bandwidth.try_send(message_size, pid, invocation_time) {
                             None => {
-                                self.bandwidth.add_out_passed(message_size, pid);
                                 // If message passed send bandwidth constraint
-                                // We can schedule it in AwaitLatency state.
+                                // we can schedule it in AwaitLatency state immediately.
                                 (
                                     MessageState::AwaitLatency,
                                     self.latency.random_latency(source, pid),
@@ -84,7 +83,6 @@ impl Network {
                     })
                 }
                 MessageState::AwaitSendBandwidth => {
-                    self.bandwidth.add_out_passed(message.virtual_size(), pid);
                     let latency = self.latency.random_latency(source, pid);
                     NetworkPoll::Await(TimedEvent {
                         invocation_time: invocation_time + latency,
@@ -101,14 +99,11 @@ impl Network {
                 MessageState::AwaitLatency => {
                     let message_size = message.virtual_size();
                     match self.bandwidth.try_recv(message_size, pid, invocation_time) {
-                        None => {
-                            self.bandwidth.add_in_passed(message_size, pid);
-                            NetworkPoll::Ready(PidEvent::Message {
-                                message,
-                                state,
-                                source,
-                            })
-                        }
+                        None => NetworkPoll::Ready(PidEvent::Message {
+                            message,
+                            state,
+                            source,
+                        }),
                         Some(additional_latency) => NetworkPoll::Await(TimedEvent {
                             invocation_time: invocation_time + additional_latency,
                             event: Event::Pid {
@@ -122,14 +117,11 @@ impl Network {
                         }),
                     }
                 }
-                MessageState::AwaitRecvBandwidth => {
-                    self.bandwidth.add_in_passed(message.virtual_size(), pid);
-                    NetworkPoll::Ready(PidEvent::Message {
-                        message,
-                        state,
-                        source,
-                    })
-                }
+                MessageState::AwaitRecvBandwidth => NetworkPoll::Ready(PidEvent::Message {
+                    message,
+                    state,
+                    source,
+                }),
             },
             _ => unreachable!(),
         }

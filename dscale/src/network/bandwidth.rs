@@ -43,10 +43,10 @@ impl Bandwidth {
             return None;
         }
 
-        let new_total = self.in_pased[target] + message_size;
+        self.in_pased[target] += message_size;
 
-        if new_total > now.0 * self.in_bandwidth {
-            return Some(Jiffies(new_total / self.in_bandwidth));
+        if self.in_pased[target] > now.0 * self.in_bandwidth {
+            return Some(Jiffies(self.in_pased[target] / self.in_bandwidth));
         }
 
         None
@@ -62,20 +62,17 @@ impl Bandwidth {
             return None;
         }
 
-        let new_total = self.out_pased[target] + message_size;
+        // We need to immediately add message size to the passed count. Why?
+        // Imagine there is several network messasages sent at 5 Jiffies, without
+        // immediate accounting of message size they will observe same bandwidth contraint
+        // without observing each other that can lead to wrong extra latency computation.
+        // The same holds fot recv bandwidth constraint.
+        self.out_pased[target] += message_size;
 
-        if new_total > now.0 * self.out_bandwidth {
-            return Some(Jiffies(new_total / self.out_bandwidth));
+        if self.out_pased[target] > now.0 * self.out_bandwidth {
+            return Some(Jiffies(self.out_pased[target] / self.out_bandwidth));
         }
 
         None
-    }
-
-    pub(crate) fn add_in_passed(&mut self, how_much: usize, target: Pid) {
-        self.in_pased[target] += how_much
-    }
-
-    pub(crate) fn add_out_passed(&mut self, how_much: usize, target: Pid) {
-        self.out_pased[target] += how_much
     }
 }
