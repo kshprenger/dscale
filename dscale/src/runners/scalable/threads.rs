@@ -9,12 +9,9 @@ pub enum Threads {
 impl Into<usize> for Threads {
     fn into(self) -> usize {
         match self {
-            Threads::MatchCores => {
-                std::thread::available_parallelism()
-                    .expect("could not acquire machine core number")
-                    .get()
-                    - 1 // One core for coordinator, other for workers
-            }
+            Threads::MatchCores => std::thread::available_parallelism()
+                .expect("could not acquire machine core number")
+                .get(),
             Threads::Specific(number) => number,
         }
     }

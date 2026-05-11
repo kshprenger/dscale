@@ -23,30 +23,40 @@ fn main() {
                 },
             )
             .time_budget(Jiffies(usize::MAX))
-            .seed(42)
     };
 
     once(0).chain((0..=10).map(|i| 2_u64.pow(i))).for_each(|i| {
-        let (seq_elapsed, par_elapsed): (Duration, Duration);
+        let k_attempts = 10;
 
-        {
-            let mut seq = base_sim().seq_sched().build();
-            kv::set::<Duration>(WORK_DURATION_KEY, Duration::from_micros(i));
-            let start = Instant::now();
-            seq.run_steps(k_steps);
-            seq_elapsed = start.elapsed();
-        }
+        let avg_speedup = (0..k_attempts)
+            .map(|j| {
+                let (seq_elapsed, par_elapsed): (Duration, Duration);
 
-        {
-            let mut par = base_sim().par_sched(Threads::MatchCores).build();
-            kv::set::<Duration>(WORK_DURATION_KEY, Duration::from_micros(i));
-            let start = Instant::now();
-            par.run_steps(k_steps);
-            par_elapsed = start.elapsed();
-        }
+                {
+                    let mut seq = base_sim().seed(i + j).seq_sched().build();
+                    kv::set::<Duration>(WORK_DURATION_KEY, Duration::from_micros(i));
+                    let start = Instant::now();
+                    seq.run_steps(k_steps);
+                    seq_elapsed = start.elapsed();
+                }
 
-        let speedup = seq_elapsed.as_secs_f64() / par_elapsed.as_secs_f64();
+                {
+                    let mut par = base_sim()
+                        .seed(i + j)
+                        .par_sched(Threads::MatchCores)
+                        .build();
+                    kv::set::<Duration>(WORK_DURATION_KEY, Duration::from_micros(i));
+                    let start = Instant::now();
+                    par.run_steps(k_steps);
+                    par_elapsed = start.elapsed();
+                }
 
-        println!("Work duration: {i} micros, Speedup: {:.2}x", speedup);
+                let speedup = seq_elapsed.as_secs_f64() / par_elapsed.as_secs_f64();
+                speedup
+            })
+            .sum::<f64>()
+            / k_attempts as f64;
+
+        println!("{i}, {avg_speedup}")
     });
 }
