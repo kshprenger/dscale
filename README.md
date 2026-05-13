@@ -262,6 +262,10 @@ DScale output is controlled via the `RUST_LOG` environment variable.
 
 You can find usage examples [here](https://codeberg.org/kshprenger/dscale/src/branch/main/examples)
 
+## Paper
+
+You can find paper describing algorithms behind dscale [here](https://codeberg.org/kshprenger/dscale/src/branch/main/paper.pdf)
+
 ## Thanks to
 
 - https://gitlab.com/whirl-framework
