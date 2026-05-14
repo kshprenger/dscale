@@ -152,7 +152,7 @@ dependencies = [
 
 [[package]]
 name = "dscale"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "crossbeam-channel",
  "dashmap",
