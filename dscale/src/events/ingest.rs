@@ -1,7 +1,6 @@
 use crate::{Jiffies, MessagePtr, Pid, TimerId, destination::Destination};
 
-// Produces by processes
-#[derive(Clone)]
+// Produced by processes
 pub(crate) enum IngestableEvents {
     Message {
         source: Pid,
