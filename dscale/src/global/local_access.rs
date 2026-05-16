@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::mem;
+use std::sync::mpsc::SyncSender;
 
-use crossbeam_channel::Sender;
 use smallvec::SmallVec;
 
 use crate::destination::Destination;
@@ -24,7 +24,7 @@ fn with_local_access<R>(f: impl FnOnce(&mut LocalAccess) -> R) -> R {
     LOCAL_ACCESS.with(|cell| f(&mut cell.borrow_mut()))
 }
 
-pub(crate) fn setup_local_access(seed: Seed, coordinator: Option<Sender<TaskResult>>) {
+pub(crate) fn setup_local_access(seed: Seed, coordinator: Option<SyncSender<TaskResult>>) {
     with_local_access(|access| {
         access.random = Randomizer::new(seed);
         access.coordinator = coordinator
@@ -38,7 +38,7 @@ pub(crate) struct LocalAccess {
     now: Jiffies,
     random: Randomizer,
     scheduled_events: IngestableEventBatch,
-    coordinator: Option<Sender<TaskResult>>,
+    coordinator: Option<SyncSender<TaskResult>>,
 }
 
 impl LocalAccess {

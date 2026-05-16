@@ -6,9 +6,7 @@ mod workers;
 pub use threads::Threads;
 pub(crate) use workers::Workers;
 
-use std::{cmp::Reverse, collections::VecDeque};
-
-use crossbeam_channel::RecvError;
+use std::{cmp::Reverse, collections::VecDeque, sync::mpsc::RecvError};
 
 use crate::{
     Pid,

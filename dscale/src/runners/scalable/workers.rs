@@ -9,8 +9,10 @@ use crate::{
         threads::Threads,
     },
 };
-use crossbeam_channel::{Receiver, RecvError, Sender};
-use std::thread::{self, JoinHandle};
+use std::{
+    sync::mpsc::{Receiver, RecvError, SyncSender, sync_channel},
+    thread::{self, JoinHandle},
+};
 
 pub(crate) struct WorkItem {
     pub task_id: TaskId,
@@ -20,7 +22,7 @@ pub(crate) struct WorkItem {
 
 struct ThreadHandle {
     join: JoinHandle<()>,
-    tx: Sender<WorkItem>,
+    tx: SyncSender<WorkItem>,
 }
 
 pub(crate) struct Workers {
@@ -36,7 +38,7 @@ impl Workers {
         log::warn!("Using {threads_number} threads for simulation");
 
         let (result_tx, result_rx) =
-            crossbeam_channel::bounded::<TaskResult>((4 * num_procs).next_power_of_two());
+            sync_channel::<TaskResult>((4 * num_procs).next_power_of_two());
 
         let mut per_thread: Vec<Vec<(usize, ProcessPtr)>> =
             (0..threads_number).map(|_| Vec::new()).collect();
@@ -48,7 +50,7 @@ impl Workers {
         let thread_handles = per_thread
             .into_iter()
             .map(|owned_procs| {
-                let (work_tx, work_rx) = crossbeam_channel::bounded::<WorkItem>(256);
+                let (work_tx, work_rx) = sync_channel::<WorkItem>(256);
                 let result_tx = result_tx.clone();
 
                 let join =
@@ -68,7 +70,7 @@ impl Workers {
     fn do_work(
         seed: Seed,
         work_rx: Receiver<WorkItem>,
-        result_tx: Sender<TaskResult>,
+        result_tx: SyncSender<TaskResult>,
         mut procs: Vec<(usize, ProcessPtr)>,
     ) {
         setup_local_access(seed, Some(result_tx));

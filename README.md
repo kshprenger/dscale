@@ -8,20 +8,12 @@ A fast, deterministic simulation framework for testing and benchmarking distribu
 
 ## Usage
 
-### 1. Install
-
-In your project
-
-```shell
-cargo add dscale
-```
-
-### 2. Define Messages
+### 1. Define Messages
 
 Messages must implement the `Message` trait, which allows defining a `virtual_size` for bandwidth simulation.
 
 ```rust
-use dscale::Message;
+use dscale::*;
 
 struct MyMessage {
     data: u32,
@@ -39,13 +31,12 @@ impl Message for MyMessage {
 impl Message for MyMessage {}
 ```
 
-### 3. Implement Process Logic
+### 2. Implement Process Logic
 
 Implement `Process` to define how your process reacts to initialization, messages, and timers.
 
 ```rust
-use dscale::{Process, Pid, MessagePtr, TimerId, Jiffies};
-use dscale::{broadcast, send_to, schedule_timer_after, pid, dscale_debug};
+use dscale::*;
 
 #[derive(Default)]
 struct MyProcess;
@@ -67,12 +58,12 @@ impl Process for MyProcess {
 }
 ```
 
-### 4. Run the Simulation
+### 3. Run the Simulation
 
 Use `SimulationBuilder` to configure the topology, network constraints, and start the simulation.
 
 ```rust
-use dscale::{SimulationBuilder, Jiffies, BandwidthConfig, Distr};
+use dscale::*;
 
 fn main() {
     let mut runner = SimulationBuilder::default()
