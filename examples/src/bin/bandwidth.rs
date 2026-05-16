@@ -8,20 +8,10 @@ fn main() {
             .add_pool::<Sender>(send_pool, 1)
             .add_pool::<Receiver>(recv_pool, 1)
             .vnic_bandwidth(BandwidthConfig::Unbounded)
-            .within_pool_latency(
-                send_pool,
-                Distr::Uniform {
-                    low: Jiffies(10),
-                    high: Jiffies(10),
-                },
-            )
-            .within_pool_latency(
-                recv_pool,
-                Distr::Uniform {
-                    low: Jiffies(10),
-                    high: Jiffies(10),
-                },
-            )
+            .default_latency(Distr::Uniform {
+                low: Jiffies(0),
+                high: Jiffies(10),
+            })
             .between_pool_latency(
                 send_pool,
                 recv_pool,

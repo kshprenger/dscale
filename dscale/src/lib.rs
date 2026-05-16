@@ -21,11 +21,11 @@ pub mod helpers;
 mod jiffy;
 mod message;
 mod network;
-mod process_handle;
+mod process;
 mod random;
 mod runners;
-mod simulation_builder;
-mod simulation_flavor;
+mod sim_builder;
+mod sim_flavor;
 mod timer;
 mod topology;
 
@@ -35,10 +35,10 @@ pub use rand;
 pub use message::Message;
 pub use message::MessagePtr;
 
-pub use process_handle::Pid;
-pub use process_handle::Process;
+pub use process::Pid;
+pub use process::Process;
 
-pub use simulation_builder::SimulationBuilder;
+pub use sim_builder::SimulationBuilder;
 
 pub use global::broadcast;
 pub use global::broadcast_within_pool;
@@ -62,5 +62,5 @@ pub use random::Seed;
 pub use jiffy::Jiffies;
 pub use runners::RunStatus;
 pub use runners::SimulationRunner;
-pub use runners::scalable::Threads;
+pub use runners::scalable::ThreadNumber;
 pub use timer::TimerId;

@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 
 use std::cmp::Reverse;
 
-use crate::Threads;
-use crate::process_handle::ProcessPtr;
+use crate::ThreadNumber;
+use crate::process::ProcessPtr;
 use crate::runners::scalable::Workers;
 use crate::{
     Pid, Process,
@@ -13,7 +13,7 @@ use crate::{
     network::{BandwidthConfig, Network},
     random::{Distr, Seed},
     runners::{SimulationRunner, common::RunnerCore, scalable::ScalableRunner, seq::SeqRunner},
-    simulation_flavor::SimulationFlavor,
+    sim_flavor::SimulationFlavor,
     topology::{GLOBAL_POOL, LatencyTopology, PoolListing, Topology},
 };
 
@@ -29,12 +29,13 @@ pub struct SimulationBuilder {
     handles: Vec<Option<ProcessPtr>>,
     pools: HashMap<String, Vec<Pid>>,
     latency_topology: LatencyTopology,
-    configured_pairs: HashSet<(String, String)>,
+    configured_latency_pool_pairs: HashSet<(String, String)>,
     bandwidth: BandwidthConfig,
     flavor: Option<SimulationFlavor>,
     safe_parallel_window: Jiffies,
     fault_events: Vec<Reverse<TimedEvent>>,
     simulation_name: Option<String>,
+    default_latency: Option<Distr>,
 }
 
 impl Default for SimulationBuilder {
@@ -46,12 +47,13 @@ impl Default for SimulationBuilder {
             handles: Vec::new(),
             pools: HashMap::default(),
             latency_topology: LatencyTopology::default(),
-            configured_pairs: HashSet::default(),
+            configured_latency_pool_pairs: HashSet::default(),
             bandwidth: BandwidthConfig::default(),
             flavor: None,
             safe_parallel_window: Jiffies(usize::MAX),
             fault_events: Vec::new(),
             simulation_name: None,
+            default_latency: None,
         }
     }
 }
@@ -87,6 +89,11 @@ impl SimulationBuilder {
     /// Sets the maximum simulation duration. The simulation stops when this time is reached.
     pub fn time_budget(mut self, time_budget: Jiffies) -> Self {
         self.time_budget = time_budget;
+        self
+    }
+
+    pub fn default_latency(mut self, distr: Distr) -> Self {
+        self.default_latency = Some(distr);
         self
     }
 
@@ -156,7 +163,7 @@ impl SimulationBuilder {
         } else {
             (to.to_string(), from.to_string())
         };
-        self.configured_pairs.insert(key);
+        self.configured_latency_pool_pairs.insert(key);
     }
 
     /// Configures per-process NIC bandwidth limits.
@@ -176,7 +183,7 @@ impl SimulationBuilder {
     }
 
     /// Selects parallel execution mode using the given number of worker threads.
-    pub fn par_sched(mut self, threads: Threads) -> Self {
+    pub fn par_sched(mut self, threads: ThreadNumber) -> Self {
         assert!(
             self.flavor.is_none(),
             "Execution mode already set; cannot call both seq_sched() and par_sched()"
@@ -223,7 +230,7 @@ impl SimulationBuilder {
                 let level_style = buf.default_level_style(level);
                 writeln!(
                     buf,
-                    "[{} {level_style}{:>5}{level_style:#} {}] [Simulation:{name}] {}",
+                    "[{} {level_style}{:>5}{level_style:#} {}] [{name}] {}",
                     buf.timestamp(),
                     level,
                     record.target(),
@@ -237,7 +244,7 @@ impl SimulationBuilder {
 
     /// Finalizes configuration and builds the simulation runner.
     pub fn build(mut self) -> Box<dyn SimulationRunner> {
-        Self::init_logger(self.simulation_name);
+        Self::init_logger(self.simulation_name.clone());
 
         let mut pool_listing = PoolListing::default();
 
@@ -249,20 +256,32 @@ impl SimulationBuilder {
         }
 
         // Validate that every pair of non-global pools has latency configured.
-        let mut user_pools: Vec<&String> = self
+        let mut user_pools: Vec<String> = self
             .pools
             .keys()
             .filter(|k| k.as_str() != GLOBAL_POOL)
+            .cloned()
             .collect();
+
         user_pools.sort();
+
         for i in 0..user_pools.len() {
             for j in i..user_pools.len() {
-                let a = user_pools[i];
-                let b = user_pools[j];
-                assert!(
-                    self.configured_pairs.contains(&(a.clone(), b.clone())),
-                    "No latency configured for pool pair ({a}, {b})"
-                );
+                let a = &user_pools[i];
+                let b = &user_pools[j];
+
+                if !self
+                    .configured_latency_pool_pairs
+                    .contains(&(a.clone(), b.clone()))
+                {
+                    if let Some(default_latency_distr) = self.default_latency {
+                        self.apply_latency(a, b, default_latency_distr);
+                    } else {
+                        panic!(
+                            "No latency configured for pool pair ({a}, {b}). Either configure it explicitly or set up a default latency distribution."
+                        )
+                    }
+                }
             }
         }
 

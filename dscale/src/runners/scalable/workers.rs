@@ -2,11 +2,11 @@ use crate::{
     Pid, Process,
     events::PidEvent,
     global::local_access::{self, setup_local_access},
-    process_handle::ProcessPtr,
+    process::ProcessPtr,
     random::Seed,
     runners::scalable::{
         task::{TaskId, TaskResult},
-        threads::Threads,
+        thread_number::ThreadNumber,
     },
 };
 use std::{
@@ -32,19 +32,19 @@ pub(crate) struct Workers {
 }
 
 impl Workers {
-    pub(crate) fn new(procs: Vec<ProcessPtr>, threads: Threads, seed: Seed) -> Self {
+    pub(crate) fn new(procs: Vec<ProcessPtr>, threads: ThreadNumber, seed: Seed) -> Self {
         let num_procs = procs.len();
-        let threads_number: usize = threads.into();
-        log::warn!("Using {threads_number} threads for simulation");
+        let k_threads: usize = threads.into();
+        log::warn!("Using {k_threads} threads for simulation");
 
         let (result_tx, result_rx) =
             sync_channel::<TaskResult>((4 * num_procs).next_power_of_two());
 
         let mut per_thread: Vec<Vec<(usize, ProcessPtr)>> =
-            (0..threads_number).map(|_| Vec::new()).collect();
+            (0..k_threads).map(|_| Vec::new()).collect();
 
         for (global_id, proc) in procs.into_iter().enumerate() {
-            per_thread[global_id % threads_number].push((global_id, proc));
+            per_thread[global_id % k_threads].push((global_id, proc));
         }
 
         let thread_handles = per_thread
@@ -52,10 +52,10 @@ impl Workers {
             .map(|owned_procs| {
                 let (work_tx, work_rx) = sync_channel::<WorkItem>(256);
                 let result_tx = result_tx.clone();
-
-                let join =
-                    thread::spawn(move || Self::do_work(seed, work_rx, result_tx, owned_procs));
-
+                let join = thread::spawn(move || {
+                    setup_local_access(seed, Some(result_tx));
+                    Self::do_work(work_rx, owned_procs)
+                });
                 ThreadHandle { join, tx: work_tx }
             })
             .collect();
@@ -67,22 +67,14 @@ impl Workers {
         }
     }
 
-    fn do_work(
-        seed: Seed,
-        work_rx: Receiver<WorkItem>,
-        result_tx: SyncSender<TaskResult>,
-        mut procs: Vec<(usize, ProcessPtr)>,
-    ) {
-        setup_local_access(seed, Some(result_tx));
+    fn do_work(work_rx: Receiver<WorkItem>, mut procs: Vec<(usize, ProcessPtr)>) {
         while let Ok(WorkItem {
             task_id,
             pidx,
             event,
         }) = work_rx.recv()
         {
-            let (global_id, ref mut proc) = procs[pidx];
-            let pid = global_id as Pid;
-
+            let (pid, ref mut proc) = procs[pidx];
             local_access::prepare_task(task_id, pid);
             match event {
                 PidEvent::Start { base_seed } => proc.on_start(base_seed + pid as u64), // Change seed a little bit and prevent resonance
@@ -101,10 +93,10 @@ impl Workers {
     }
 
     pub(crate) fn spawn_event(&self, task_id: TaskId, pid: Pid, event: PidEvent) {
-        let threads_number = self.threads.len();
+        let k_threads = self.threads.len();
 
-        let thread_idx = pid % threads_number;
-        let pidx = pid / threads_number;
+        let thread_idx = pid % k_threads;
+        let pidx = pid / k_threads;
 
         self.threads[thread_idx]
             .tx

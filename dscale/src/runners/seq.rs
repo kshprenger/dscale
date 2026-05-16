@@ -4,7 +4,7 @@ use crate::{
     Jiffies, Pid, Process,
     events::{Event, PidEvent, TimedEvent},
     global::local_access::{self, setup_local_access},
-    process_handle::ProcessPtr,
+    process::ProcessPtr,
     random::Seed,
     runners::{RunStatus, SimulationRunner, common::RunnerCore},
 };

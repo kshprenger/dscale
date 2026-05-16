@@ -96,7 +96,7 @@ let mut runner = SimulationBuilder::default()
     .add_pool::<MyProcess>("Nodes", 1000)
     .within_pool_latency("Nodes", Distr::Uniform{low: Jiffies(1), high: Jiffies(10)})
     .time_budget(Jiffies(1_000_000))
-    .par_sched(Threads::Specific(8)) // use 8 worker threads
+    .par_sched(ThreadNumber::Specific(8)) // use 8 worker threads
     .build();
 
 runner.run_full_budget();
@@ -150,6 +150,7 @@ runner.run_full_budget();
 | `seed`                                               | Sets the random seed for deterministic execution                                                                                                                          |
 | `time_budget`                                        | Sets the maximum simulation duration                                                                                                                                      |
 | `add_pool`                                           | Creates a named pool of processes (all processes also join `GLOBAL_POOL`)                                                                                                 |
+| `default_latency(distribution)`                      | Configures default latency distribution which will be used unless configured other distribution explicitly                                                                |
 | `within_pool_latency(pool, distribution)`            | Configures latency between processes within a pool                                                                                                                        |
 | `between_pool_latency(pool_a, pool_b, distribution)` | Configures latency between two pools (symmetric). Every pool pair must have latency configured before calling `build`                                                     |
 | `vnic_bandwidth`                                     | Configures per-process network bandwidth limits for "virtual" NIC. `Bounded{usize,usize}`: limits bandwidth (bytes per jiffy). `Unbounded`: no bandwidth limits (default) |

@@ -43,7 +43,7 @@ fn main() {
                 {
                     let mut par = base_sim()
                         .seed(i + j)
-                        .par_sched(Threads::MatchCores)
+                        .par_sched(ThreadNumber::MatchCores)
                         .build();
                     kv::set::<Duration>(WORK_DURATION_KEY, Duration::from_micros(i));
                     let start = Instant::now();

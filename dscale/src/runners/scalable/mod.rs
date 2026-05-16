@@ -1,9 +1,9 @@
 mod lazy_heap;
 pub(crate) mod task;
-mod threads;
+mod thread_number;
 mod workers;
 
-pub use threads::Threads;
+pub use thread_number::ThreadNumber;
 pub(crate) use workers::Workers;
 
 use std::{cmp::Reverse, collections::VecDeque, sync::mpsc::RecvError};
