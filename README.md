@@ -69,8 +69,7 @@ fn main() {
     let mut runner = SimulationBuilder::default()
         .add_pool::<MyClient>("Client", 1)
         .add_pool::<MyServer>("Server", 3)
-        .within_pool_latency("Client", Distr::Uniform{low: Jiffies(1), high: Jiffies(5)})
-        .within_pool_latency("Server", Distr::Uniform{low: Jiffies(1), high: Jiffies(5)}})
+        .default_latency(Distr::Uniform{low: Jiffies(1), high: Jiffies(5)})
         .between_pool_latency("Client", "Server", Distr::Normal {
             mean: Jiffies(10),
             std_dev: Jiffies(2),
@@ -102,14 +101,11 @@ let mut runner = SimulationBuilder::default()
 runner.run_full_budget();
 ```
 
-When is parallel mode efficient?
+When is the parallel scheduler efficient?
 
 1. A lot of simulated processes (at least 200-300)
-2. on_message execution takes most of the simulation time
-3. Independent work inside on_message (not so much synchronization)
-
-> [!CAUTION]
-> You can safely run only one simulation in parallel (sequential or parallel), because of thread local state. Simulation lifetime is bounded to runner instance. Once it drops you can run another simulation.
+2. on_message/on_timer execution takes most of the simulation time
+3. Independent work inside on_message/on_timer handlers (not so much synchronization)
 
 #### Fault Injection
 
@@ -200,19 +196,22 @@ These functions are available globally but must be called within the context of 
 | `schedule_timer_after`  | Schedules a timer for the current process, returns a `TimerId`       |
 | `pid`                   | Returns the pid of the currently executing process (pids start at 0) |
 | `now`                   | Returns the current simulation time                                  |
-| `list_pool`             | Returns a slice of all processes pids in a pool                      |
+| `list_pool`             | Returns a vector of all processes pids in a pool                     |
 | `choose_from_pool`      | Picks a random process pid from a named pool                         |
 | `unique_id`             | Generates a globally unique monotonic ID                             |
 
-### Key-Value Store (`dscale::global::kv`)
+### Key-Value Store (`dscale::services::kv`)
 
 Thread-safe store for passing shared state, metrics, or configuration between processes or back to the host.
+
+> [!WARNING]  
+> (1) You can't call these functions from a custom Default trait definition for your process. If it is the case, use the on_start handler. (2) High modify load on the same key(s) may introduce high contention and performance reduction when used with the parallel scheduler.
 
 | Function          | Description                                                      |
 | ----------------- | ---------------------------------------------------------------- |
 | `set(key, value)` | Stores a value under the given key                               |
 | `get(key) -> T`   | Retrieves a clone of the value (panics if missing or wrong type) |
-| `modify(key, f)`  | Mutates the value in place                                       |
+| `modify(key, f)`  | Mutates the value in place (panics if missing or wrong type)     |
 
 ### Macros
 
@@ -248,7 +247,7 @@ DScale output is controlled via the `RUST_LOG` environment variable.
 - **`RUST_LOG=full::path::to::your::file::or::crate=[level],another::path=[level]`**: Filter events only for your specific file or crate.
 
 > [!WARNING]  
-> `RUST_LOG=[level >= info]` and path-level debug filters only work without the `--release` flag.
+> `RUST_LOG=[level > info]` only work without the `--release` flag.
 
 ## Examples
 

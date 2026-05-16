@@ -1,4 +1,4 @@
-use dscale::{global::kv, *};
+use dscale::{services::kv, *};
 
 pub const PINGERS_POOL_NAME: &str = "pingers";
 pub const PONGERS_POOL_NAME: &str = "pongers";

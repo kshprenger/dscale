@@ -1,4 +1,4 @@
-use std::cmp::Reverse;
+use std::{cmp::Reverse, sync::Arc};
 
 use log::debug;
 
@@ -6,12 +6,12 @@ use crate::{
     Jiffies, Pid,
     destination::Destination,
     events::{Event, EventQueue, FaultEvent, IngestableEvents, MessageState, PidEvent, TimedEvent},
-    global::{self, local_access::IngestableEventBatch},
-    list_pool,
     message::MessagePtr,
     network::{Network, NetworkPoll},
     random::Seed,
     runners::fault::FaultState,
+    services::{self, Services, process_access::IngestableEventBatch, setup_services},
+    topology::Topology,
 };
 
 use super::clock::Clock;
@@ -20,14 +20,23 @@ pub(crate) struct RunnerCore {
     pub(super) seed: Seed,
     pub(super) clock: Clock,
     network: Network,
-    pub event_queue: EventQueue,
-    pub time_budget: Jiffies,
+    pub(super) event_queue: EventQueue,
+    pub(super) time_budget: Jiffies,
     started: bool,
     fault: FaultState,
+    pub(super) topology: Arc<Topology>,
 }
 
 impl RunnerCore {
-    pub fn new(seed: Seed, network: Network, time_budget: Jiffies, size: usize) -> Self {
+    pub fn new(
+        services: Arc<Services>,
+        seed: Seed,
+        network: Network,
+        time_budget: Jiffies,
+        size: usize,
+        topology: Arc<Topology>,
+    ) -> Self {
+        setup_services(services);
         Self {
             seed,
             clock: Clock::default(),
@@ -36,6 +45,7 @@ impl RunnerCore {
             time_budget,
             started: false,
             fault: FaultState::new(size),
+            topology,
         }
     }
 
@@ -139,7 +149,7 @@ impl RunnerCore {
         match destination {
             Destination::Target(target) => enqueue(source, target, message, &mut self.fault),
             Destination::Pool(pool) => {
-                for &target in list_pool(pool) {
+                for &target in self.topology.list_pool(pool) {
                     enqueue(source, target, message.clone(), &mut self.fault);
                 }
             }
@@ -159,6 +169,6 @@ impl RunnerCore {
 
 impl Drop for RunnerCore {
     fn drop(&mut self) {
-        global::reset();
+        services::reset();
     }
 }

@@ -3,27 +3,27 @@ use std::{
     time::{Duration, Instant},
 };
 
-use dscale::{global::kv, *};
+use dscale::{services::kv, *};
 use examples::heavy_broadcast::{HeavyProcess, WORK_DURATION_KEY};
 
 fn main() {
-    let num_procs = 300;
-    let pool_name = "pool";
     let k_steps = 10_000;
 
-    let base_sim = || {
-        SimulationBuilder::default()
-            .add_pool::<HeavyProcess>(pool_name, num_procs)
-            .vnic_bandwidth(BandwidthConfig::Unbounded)
-            .within_pool_latency(
-                pool_name,
-                Distr::Pareto {
-                    scale: Jiffies(100),
-                    shape: 2.0,
-                },
-            )
-            .time_budget(Jiffies(usize::MAX))
-    };
+    macro_rules! base_sim {
+        () => {
+            SimulationBuilder::default()
+                .add_pool::<HeavyProcess>("pool", 300)
+                .vnic_bandwidth(BandwidthConfig::Unbounded)
+                .within_pool_latency(
+                    "pool",
+                    Distr::Pareto {
+                        scale: Jiffies(100),
+                        shape: 2.0,
+                    },
+                )
+                .time_budget(Jiffies(usize::MAX))
+        };
+    }
 
     once(0).chain((0..=10).map(|i| 2_u64.pow(i))).for_each(|i| {
         let k_attempts = 10;
@@ -31,9 +31,8 @@ fn main() {
         let avg_speedup = (0..k_attempts)
             .map(|j| {
                 let (seq_elapsed, par_elapsed): (Duration, Duration);
-
                 {
-                    let mut seq = base_sim().seed(i + j).seq_sched().build();
+                    let mut seq = base_sim!().seed(i + j).seq_sched().build();
                     kv::set::<Duration>(WORK_DURATION_KEY, Duration::from_micros(i));
                     let start = Instant::now();
                     seq.run_steps(k_steps);
@@ -41,7 +40,7 @@ fn main() {
                 }
 
                 {
-                    let mut par = base_sim()
+                    let mut par = base_sim!()
                         .seed(i + j)
                         .par_sched(ThreadNumber::MatchCores)
                         .build();

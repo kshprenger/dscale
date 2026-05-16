@@ -1,4 +1,4 @@
-/// Represents how many threads will workers use to run steps in parallel.
+/// Represents how many threads will be used to run steps in parallel.
 pub enum ThreadNumber {
     /// Thread number that will match number of cores on your machine.
     MatchCores,

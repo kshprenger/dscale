@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use dscale::{global::kv, *};
+use dscale::{services::kv, *};
 
 pub const WORK_DURATION_KEY: &str = "work_duration";
 

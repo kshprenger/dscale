@@ -60,7 +60,7 @@ impl MessagePtr {
 
     /// Downcasts to `T`, panicking if the type does not match.
     pub fn as_type<T: 'static>(&self) -> &T {
-        self.try_as_type::<T>().expect("Failed as_type")
+        self.try_as_type::<T>().expect("failed as_type")
     }
 
     /// Returns the virtual size of the message for bandwidth simulation.

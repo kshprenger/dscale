@@ -1,4 +1,4 @@
-use dscale::{global::kv, *};
+use dscale::{services::kv, *};
 
 pub const RING_POOL_NAME: &str = "pool";
 

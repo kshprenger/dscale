@@ -1,8 +1,7 @@
-use dscale::{global::kv, *};
+use dscale::{services::kv, *};
 use examples::broadcast::BroadcastProcess;
 
 fn main() {
-    kv::set::<usize>("broadcast_received", 0);
     let pool_name = "pool";
 
     let mut sim = SimulationBuilder::default()
@@ -18,6 +17,8 @@ fn main() {
         .time_budget(Jiffies(100_0000))
         .seed(123)
         .build();
+
+    kv::set::<usize>("broadcast_received", 0);
 
     sim.run_full_budget();
 

@@ -1,16 +1,23 @@
 use crate::{
     Pid, Process,
     events::PidEvent,
-    global::local_access::{self, setup_local_access},
     process::ProcessPtr,
     random::Seed,
     runners::scalable::{
         task::{TaskId, TaskResult},
         thread_number::ThreadNumber,
     },
+    services::{
+        self, Services,
+        process_access::{self, setup_process_access},
+        setup_services,
+    },
 };
 use std::{
-    sync::mpsc::{Receiver, RecvError, SyncSender, sync_channel},
+    sync::{
+        Arc,
+        mpsc::{self, Receiver, RecvError, SyncSender},
+    },
     thread::{self, JoinHandle},
 };
 
@@ -32,13 +39,18 @@ pub(crate) struct Workers {
 }
 
 impl Workers {
-    pub(crate) fn new(procs: Vec<ProcessPtr>, threads: ThreadNumber, seed: Seed) -> Self {
+    pub(crate) fn new(
+        services: Arc<Services>,
+        procs: Vec<ProcessPtr>,
+        threads: ThreadNumber,
+        seed: Seed,
+    ) -> Self {
         let num_procs = procs.len();
         let k_threads: usize = threads.into();
         log::warn!("Using {k_threads} threads for simulation");
 
         let (result_tx, result_rx) =
-            sync_channel::<TaskResult>((4 * num_procs).next_power_of_two());
+            mpsc::sync_channel::<TaskResult>((4 * num_procs).next_power_of_two());
 
         let mut per_thread: Vec<Vec<(usize, ProcessPtr)>> =
             (0..k_threads).map(|_| Vec::new()).collect();
@@ -50,10 +62,13 @@ impl Workers {
         let thread_handles = per_thread
             .into_iter()
             .map(|owned_procs| {
-                let (work_tx, work_rx) = sync_channel::<WorkItem>(256);
+                let (work_tx, work_rx) =
+                    mpsc::sync_channel::<WorkItem>((4 * owned_procs.len()).next_power_of_two());
                 let result_tx = result_tx.clone();
+                let services_clone = services.clone();
                 let join = thread::spawn(move || {
-                    setup_local_access(seed, Some(result_tx));
+                    setup_services(services_clone.clone());
+                    setup_process_access(seed, Some(result_tx));
                     Self::do_work(work_rx, owned_procs)
                 });
                 ThreadHandle { join, tx: work_tx }
@@ -75,7 +90,7 @@ impl Workers {
         }) = work_rx.recv()
         {
             let (pid, ref mut proc) = procs[pidx];
-            local_access::prepare_task(task_id, pid);
+            process_access::prepare_task(task_id, pid);
             match event {
                 PidEvent::Start { base_seed } => proc.on_start(base_seed + pid as u64), // Change seed a little bit and prevent resonance
                 PidEvent::Message {
@@ -83,9 +98,9 @@ impl Workers {
                 } => proc.on_message(source, message),
                 PidEvent::Timer { id, .. } => proc.on_timer(id),
             }
-            local_access::done();
+            process_access::notify_coordinator();
         }
-        local_access::reset();
+        services::reset();
     }
 
     pub(crate) fn num_procs(&self) -> usize {

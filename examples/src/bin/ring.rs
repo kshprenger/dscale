@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use dscale::{global::kv, *};
+use dscale::{services::kv, *};
 use examples::ring::{RING_POOL_NAME, Ring};
 
 fn main() {

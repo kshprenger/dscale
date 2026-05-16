@@ -14,8 +14,6 @@
 mod alloc;
 mod destination;
 mod events;
-/// Global simulation state: clock, configuration, key-value store, and process interaction functions.
-pub mod global;
 /// Helper utilities for simulation processes.
 pub mod helpers;
 mod jiffy;
@@ -24,6 +22,8 @@ mod network;
 mod process;
 mod random;
 mod runners;
+/// Services to use with simulation: key-value store, process interaction, uid generator.
+pub mod services;
 mod sim_builder;
 mod sim_flavor;
 mod timer;
@@ -40,17 +40,17 @@ pub use process::Process;
 
 pub use sim_builder::SimulationBuilder;
 
-pub use global::broadcast;
-pub use global::broadcast_within_pool;
-pub use global::choose_from_pool;
-pub use global::list_pool;
-pub use global::now;
-pub use global::pid;
-pub use global::schedule_timer_after;
-pub use global::send_random;
-pub use global::send_random_from_pool;
-pub use global::send_to;
-pub use global::unique_id;
+pub use services::broadcast;
+pub use services::broadcast_within_pool;
+pub use services::choose_from_pool;
+pub use services::list_pool;
+pub use services::now;
+pub use services::pid;
+pub use services::schedule_timer_after;
+pub use services::send_random;
+pub use services::send_random_from_pool;
+pub use services::send_to;
+pub use services::unique_id;
 
 pub use network::BandwidthConfig;
 

@@ -1,4 +1,4 @@
-use dscale::{global::kv, *};
+use dscale::{services::kv, *};
 use examples::multidc_pingpong::{PINGERS_POOL_NAME, PONGERS_POOL_NAME, PingProcess, PongProcess};
 
 fn main() {

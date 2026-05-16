@@ -3,10 +3,10 @@ use std::cmp::Reverse;
 use crate::{
     Jiffies, Pid, Process,
     events::{Event, PidEvent, TimedEvent},
-    global::local_access::{self, setup_local_access},
     process::ProcessPtr,
     random::Seed,
     runners::{RunStatus, SimulationRunner, common::RunnerCore},
+    services::process_access::{self, setup_process_access},
 };
 
 pub(crate) struct SeqRunner {
@@ -16,7 +16,7 @@ pub(crate) struct SeqRunner {
 
 impl SeqRunner {
     pub(crate) fn new(core: RunnerCore, procs: Vec<ProcessPtr>, seed: Seed) -> Self {
-        setup_local_access(seed, None);
+        setup_process_access(seed, None);
         Self { core, procs }
     }
 
@@ -86,7 +86,7 @@ impl SeqRunner {
     }
 
     fn dispatch(&mut self, pid: Pid, event: PidEvent) {
-        local_access::prepare(pid, self.core.clock.now());
+        process_access::prepare(pid, self.core.clock.now());
         match event {
             PidEvent::Start { base_seed } => {
                 self.procs[pid].on_start(base_seed + pid as u64); // Change seed a little bit and prevent resonance
@@ -100,7 +100,7 @@ impl SeqRunner {
                 self.procs[pid].on_timer(id);
             }
         }
-        self.core.resolve_events(local_access::take_events());
+        self.core.resolve_events(process_access::take_events());
     }
 }
 

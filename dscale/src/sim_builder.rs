@@ -1,14 +1,15 @@
 use std::collections::{HashMap, HashSet};
 
 use std::cmp::Reverse;
+use std::sync::Arc;
 
 use crate::ThreadNumber;
 use crate::process::ProcessPtr;
 use crate::runners::scalable::Workers;
+use crate::services::Services;
 use crate::{
     Pid, Process,
     events::{Event, FaultEvent, TimedEvent},
-    global,
     jiffy::Jiffies,
     network::{BandwidthConfig, Network},
     random::{Distr, Seed},
@@ -291,15 +292,22 @@ impl SimulationBuilder {
 
         let topology = Topology::new_arc(pool_listing.clone(), self.latency_topology);
         let network = Network::new(self.seed, self.bandwidth, topology.clone());
-
-        global::setup_shared_access(topology);
-
         let procs: Vec<ProcessPtr> = self
             .handles
             .into_iter()
             .map(|opt| opt.expect("uninitialized process slot") as ProcessPtr)
             .collect();
-        let runner_core = RunnerCore::new(self.seed, network, self.time_budget, procs.len());
+
+        let services = Arc::new(Services::new(topology.clone()));
+
+        let runner_core = RunnerCore::new(
+            services.clone(),
+            self.seed,
+            network,
+            self.time_budget,
+            procs.len(),
+            topology.clone(),
+        );
 
         match self.flavor.unwrap_or_default() {
             SimulationFlavor::Seq => {
@@ -312,7 +320,7 @@ impl SimulationBuilder {
                     self.fault_events.is_empty(),
                     "Fault injection is not supported in parallel mode"
                 );
-                let workers = Workers::new(procs, threads, self.seed);
+                let workers = Workers::new(services, procs, threads, self.seed);
                 Box::new(ScalableRunner::new(
                     runner_core,
                     workers,

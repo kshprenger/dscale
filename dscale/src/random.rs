@@ -95,6 +95,6 @@ impl Randomizer {
     pub(crate) fn choose_from_slice<'a, T: Copy>(&mut self, from: &[T]) -> T {
         from.choose(&mut self.rnd)
             .copied()
-            .expect("Chose from empty slice")
+            .expect("choose from empty slice")
     }
 }

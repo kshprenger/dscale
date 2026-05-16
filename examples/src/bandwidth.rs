@@ -1,4 +1,4 @@
-use dscale::{global::kv, *};
+use dscale::{services::kv, *};
 
 pub struct DataMessage {
     pub real_payload: u64,

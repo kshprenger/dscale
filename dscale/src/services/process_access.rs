@@ -17,22 +17,22 @@ const PREDICTION_SCHEDULED_PER_STEP: usize = 2;
 pub(crate) type IngestableEventBatch = SmallVec<[IngestableEvents; PREDICTION_SCHEDULED_PER_STEP]>;
 
 thread_local! {
-    pub(crate) static LOCAL_ACCESS: RefCell<LocalAccess> = RefCell::new(LocalAccess::default());
+    pub(crate) static PROCESS_ACCESS: RefCell<ProcessAccess> = RefCell::new(ProcessAccess::default());
 }
 
-fn with_local_access<R>(f: impl FnOnce(&mut LocalAccess) -> R) -> R {
-    LOCAL_ACCESS.with(|cell| f(&mut cell.borrow_mut()))
+fn with_process_access<R>(f: impl FnOnce(&mut ProcessAccess) -> R) -> R {
+    PROCESS_ACCESS.with(|cell| f(&mut cell.borrow_mut()))
 }
 
-pub(crate) fn setup_local_access(seed: Seed, coordinator: Option<SyncSender<TaskResult>>) {
-    with_local_access(|access| {
+pub(crate) fn setup_process_access(seed: Seed, coordinator: Option<SyncSender<TaskResult>>) {
+    with_process_access(|access| {
         access.random = Randomizer::new(seed);
         access.coordinator = coordinator
     });
 }
 
 #[derive(Default)]
-pub(crate) struct LocalAccess {
+pub(crate) struct ProcessAccess {
     pid: Pid,
     current_task: TaskId,
     now: Jiffies,
@@ -41,7 +41,7 @@ pub(crate) struct LocalAccess {
     coordinator: Option<SyncSender<TaskResult>>,
 }
 
-impl LocalAccess {
+impl ProcessAccess {
     fn broadcast_within_pool(&mut self, pool_name: &'static str, message: impl Message + 'static) {
         self.scheduled_events.push(IngestableEvents::Message {
             source: self.pid,
@@ -64,8 +64,8 @@ impl LocalAccess {
     }
 
     fn choose_from_pool(&mut self, pool_name: &str) -> Pid {
-        let pool = super::shared_access::list_pool(pool_name);
-        self.random.choose_from_slice(pool)
+        let pool = super::topology::list_pool(pool_name);
+        self.random.choose_from_slice(&pool)
     }
 
     fn schedule_timer_after(&mut self, after: Jiffies) -> TimerId {
@@ -78,16 +78,16 @@ impl LocalAccess {
         timer_id
     }
 
-    fn done(&mut self) {
-        let _ = self
-            .coordinator
+    fn notify_coordinator(&mut self) {
+        self.coordinator
             .as_ref()
-            .expect("No coordinator")
+            .expect("coordinator not found")
             .send(TaskResult {
                 id: self.current_task,
                 pid: self.pid,
                 events: mem::take(&mut self.scheduled_events),
-            });
+            })
+            .expect("coordinator disconnected");
     }
 
     fn take_events(&mut self) -> IngestableEventBatch {
@@ -100,79 +100,75 @@ impl LocalAccess {
 }
 
 pub(crate) fn prepare(pid: Pid, now: Jiffies) {
-    with_local_access(|access| {
+    with_process_access(|access| {
         access.pid = pid;
         access.now = now;
     });
 }
 
 pub(crate) fn prepare_task(task_id: TaskId, pid: Pid) {
-    with_local_access(|access| {
+    with_process_access(|access| {
         access.current_task = task_id;
         access.pid = pid;
         access.now = task_id.0;
     });
 }
 
-pub(crate) fn done() {
-    with_local_access(|access| access.done());
+pub(crate) fn notify_coordinator() {
+    with_process_access(|access| access.notify_coordinator());
 }
 
 pub(crate) fn take_events() -> IngestableEventBatch {
-    with_local_access(|access| access.take_events())
+    with_process_access(|access| access.take_events())
 }
 
 /// Schedules a timer for the current process, firing after the given delay.
 /// Returns a [`TimerId`] that will be passed to [`crate::Process::on_timer`].
 pub fn schedule_timer_after(after: Jiffies) -> TimerId {
     dscale_debug!("[Access] scheduling timer after {after}");
-    with_local_access(|access| access.schedule_timer_after(after))
+    with_process_access(|access| access.schedule_timer_after(after))
 }
 
 /// Sends a message to all processes in [`GLOBAL_POOL`] (i.e. every process).
 pub fn broadcast(message: impl Message + 'static) {
-    with_local_access(|access| access.broadcast_within_pool(GLOBAL_POOL, message));
+    with_process_access(|access| access.broadcast_within_pool(GLOBAL_POOL, message));
 }
 
 /// Sends a message to all processes within the named pool.
 pub fn broadcast_within_pool(pool: &'static str, message: impl Message + 'static) {
     dscale_debug!("[Access] broadcasting within: {pool}");
-    with_local_access(|access| access.broadcast_within_pool(pool, message));
+    with_process_access(|access| access.broadcast_within_pool(pool, message));
 }
 
 /// Sends a message to the process with the given pid.
 pub fn send_to(pid: Pid, message: impl Message + 'static) {
     dscale_debug!("[Access] sending to: P{pid}");
-    with_local_access(|access| access.send_to(pid, message));
+    with_process_access(|access| access.send_to(pid, message));
 }
 
 /// Sends a message to a randomly chosen process from [`GLOBAL_POOL`].
 pub fn send_random(message: impl Message + 'static) {
     dscale_debug!("[Access] sending random P from GLOBAL_POOL");
-    with_local_access(|access| access.send_random_from_pool(GLOBAL_POOL, message));
+    with_process_access(|access| access.send_random_from_pool(GLOBAL_POOL, message));
 }
 
 /// Sends a message to a randomly chosen process from the named pool.
 pub fn send_random_from_pool(pool: &'static str, message: impl Message + 'static) {
     dscale_debug!("[Access] sending random from pool {pool}");
-    with_local_access(|access| access.send_random_from_pool(pool, message));
+    with_process_access(|access| access.send_random_from_pool(pool, message));
 }
 
 /// Returns the pid of the currently executing process.
 pub fn pid() -> Pid {
-    with_local_access(|access| access.pid())
+    with_process_access(|access| access.pid())
 }
 
 /// Picks a random process pid from the named pool.
 pub fn choose_from_pool(pool_name: &str) -> Pid {
-    with_local_access(|access| access.choose_from_pool(pool_name))
+    with_process_access(|access| access.choose_from_pool(pool_name))
 }
 
 /// Returns current time.
 pub fn now() -> Jiffies {
-    with_local_access(|access| access.now)
-}
-
-pub(crate) fn reset() {
-    LOCAL_ACCESS.with(|cell| *cell.borrow_mut() = LocalAccess::default());
+    with_process_access(|access| access.now)
 }

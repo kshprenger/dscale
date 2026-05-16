@@ -1,7 +1,7 @@
 use std::cmp::Reverse;
 
 use crate::{
-    Jiffies, global::local_access::IngestableEventBatch, runners::scalable::lazy_heap::LazyHeap,
+    Jiffies, services::process_access::IngestableEventBatch, runners::scalable::lazy_heap::LazyHeap,
 };
 
 pub(crate) type TaskId = (Jiffies, usize);

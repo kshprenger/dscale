@@ -28,10 +28,10 @@ impl Topology {
     }
 
     pub(crate) fn get_distribution(&self, from: Pid, to: Pid) -> Distr {
-        self.latency_topology[from][to].expect("No distr found")
+        self.latency_topology[from][to].expect("no distr found")
     }
 
     pub(crate) fn list_pool(&self, pool_name: &str) -> &[Pid] {
-        self.pool_listing.get(pool_name).expect("Invalid pool name")
+        self.pool_listing.get(pool_name).expect("invalid pool name")
     }
 }

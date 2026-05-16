@@ -1,4 +1,4 @@
-use dscale::{global::kv, *};
+use dscale::{services::kv, *};
 
 pub enum LazyPingPongMessage {
     Ping,
