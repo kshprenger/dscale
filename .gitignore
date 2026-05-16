@@ -4,3 +4,4 @@ target
 *.pdb
 **/mutants.out*/
 .DS_Store
+*.py
