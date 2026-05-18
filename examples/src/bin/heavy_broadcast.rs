@@ -1,5 +1,5 @@
 use std::{
-    iter::once,
+    fs::File,
     time::{Duration, Instant},
 };
 
@@ -7,7 +7,7 @@ use dscale::{services::kv, *};
 use examples::heavy_broadcast::{HeavyProcess, WORK_DURATION_KEY};
 
 fn main() {
-    let k_steps = 10_000;
+    let k_steps = 500_000;
 
     macro_rules! base_sim {
         () => {
@@ -25,37 +25,43 @@ fn main() {
         };
     }
 
-    once(0).chain((0..=10).map(|i| 2_u64.pow(i))).for_each(|i| {
-        let k_attempts = 10;
+    let mut file = File::create("heavy_broadcast.csv").unwrap();
 
-        let avg_speedup = (0..k_attempts)
-            .map(|j| {
-                let (seq_elapsed, par_elapsed): (Duration, Duration);
-                {
-                    let mut seq = base_sim!().seed(i + j).seq_sched().build();
-                    kv::set::<Duration>(WORK_DURATION_KEY, Duration::from_micros(i));
-                    let start = Instant::now();
-                    seq.run_steps(k_steps);
-                    seq_elapsed = start.elapsed();
-                }
+    std::iter::once(0)
+        .chain((0..=10).map(|i| 2_u64.pow(i)))
+        .for_each(|i| {
+            let k_attempts = 10;
 
-                {
-                    let mut par = base_sim!()
-                        .seed(i + j)
-                        .par_sched(ThreadNumber::MatchCores)
-                        .build();
-                    kv::set::<Duration>(WORK_DURATION_KEY, Duration::from_micros(i));
-                    let start = Instant::now();
-                    par.run_steps(k_steps);
-                    par_elapsed = start.elapsed();
-                }
+            let avg_speedup = (0..k_attempts)
+                .map(|j| {
+                    let (seq_elapsed, par_elapsed): (Duration, Duration);
 
-                let speedup = seq_elapsed.as_secs_f64() / par_elapsed.as_secs_f64();
-                speedup
-            })
-            .sum::<f64>()
-            / k_attempts as f64;
+                    {
+                        let mut seq = base_sim!().seed(i + j).seq_sched().build();
+                        kv::set::<Duration>(WORK_DURATION_KEY, Duration::from_micros(i));
+                        let start = Instant::now();
+                        seq.run_steps(k_steps);
+                        seq_elapsed = start.elapsed();
+                    }
 
-        println!("{i}, {avg_speedup}")
-    });
+                    {
+                        let mut par = base_sim!()
+                            .seed(i + j)
+                            .par_sched(ThreadNumber::MatchCores)
+                            .build();
+                        kv::set::<Duration>(WORK_DURATION_KEY, Duration::from_micros(i));
+                        let start = Instant::now();
+                        par.run_steps(k_steps);
+                        par_elapsed = start.elapsed();
+                    }
+
+                    let speedup = seq_elapsed.as_secs_f64() / par_elapsed.as_secs_f64();
+                    speedup
+                })
+                .sum::<f64>()
+                / k_attempts as f64;
+            use std::io::Write;
+            file.write(format!("{i}, {avg_speedup}\n").as_bytes())
+                .unwrap();
+        });
 }

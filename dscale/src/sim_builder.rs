@@ -13,7 +13,7 @@ use crate::{
     jiffy::Jiffies,
     network::{BandwidthConfig, Network},
     random::{Distr, Seed},
-    runners::{SimulationRunner, common::RunnerCore, scalable::ScalableRunner, seq::SeqRunner},
+    runners::{SimulationRunner, core::RunnerCore, scalable::ScalableRunner, seq::SeqRunner},
     sim_flavor::SimulationFlavor,
     topology::{GLOBAL_POOL, LatencyTopology, PoolListing, Topology},
 };

@@ -14,7 +14,7 @@ use crate::{
     jiffy::Jiffies,
     runners::{
         RunStatus, SimulationRunner,
-        common::RunnerCore,
+        core::RunnerCore,
         scalable::task::{TaskId, TaskIndex, TaskResult},
     },
     unique_id,

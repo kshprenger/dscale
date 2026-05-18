@@ -16,7 +16,7 @@ pub struct HeavyProcess {
 impl HeavyProcess {
     fn do_work(&self) {
         let start = Instant::now();
-        while Instant::now() - start < self.work_duration {}
+        while start.elapsed() < self.work_duration {}
     }
 }
 

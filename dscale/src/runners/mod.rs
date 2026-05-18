@@ -1,5 +1,5 @@
 mod clock;
-pub(crate) mod common;
+pub(crate) mod core;
 mod fault;
 pub(crate) mod scalable;
 pub(crate) mod seq;

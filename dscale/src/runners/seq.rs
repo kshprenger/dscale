@@ -5,7 +5,7 @@ use crate::{
     events::{Event, PidEvent, TimedEvent},
     process::ProcessPtr,
     random::Seed,
-    runners::{RunStatus, SimulationRunner, common::RunnerCore},
+    runners::{RunStatus, SimulationRunner, core::RunnerCore},
     services::process_access::{self, setup_process_access},
 };
 

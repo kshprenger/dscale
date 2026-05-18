@@ -10,8 +10,10 @@ pub(super) struct Clock {
 impl Clock {
     pub(super) fn fast_forward(&mut self, future: Jiffies) {
         debug_assert!(self.now <= future, "Future < Present");
-        self.now = future;
-        debug!("Global time now: {future}");
+        if self.now < future {
+            debug!("Global time: {} -> {future}", self.now);
+            self.now = future;
+        }
     }
 
     pub(crate) fn now(&self) -> Jiffies {

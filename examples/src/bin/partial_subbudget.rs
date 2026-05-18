@@ -1,4 +1,4 @@
-use dscale::{services::kv, *};
+use dscale::{log::info, services::kv, *};
 use examples::ring::{RING_POOL_NAME, Ring};
 
 fn main() {
@@ -24,11 +24,9 @@ fn main() {
     loop {
         let status = sim.run_sub_budget(chunk);
         total_steps += status.steps();
-        println!(
-            "status={:?}, passes={}, total_steps={}",
-            status,
+        info!(
+            "status={status:?}, passes={}, total_steps={total_steps}",
             kv::get::<usize>("passes"),
-            total_steps,
         );
         match status {
             RunStatus::Completed { .. } => {}
