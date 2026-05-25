@@ -99,20 +99,16 @@ impl RunnerCore {
         }
     }
 
-    pub fn resolve_events(&mut self, events: IngestableEventBatch) {
-        let now = self.clock.now();
+    pub fn resolve_events(&mut self, now: Jiffies, source: Pid, events: IngestableEventBatch) {
         for event in events {
             match event {
                 IngestableEvents::Message {
-                    source,
                     destination,
                     message,
                 } => self.resolve_network_event(now, source, destination, message),
-                IngestableEvents::Timer {
-                    pid,
-                    id,
-                    fire_after,
-                } => self.resolve_timer_event(now, pid, id, fire_after),
+                IngestableEvents::Timer { id, fire_after } => {
+                    self.resolve_timer_event(now, source, id, fire_after)
+                }
             }
         }
     }

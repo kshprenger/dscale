@@ -44,7 +44,6 @@ pub(crate) struct ProcessAccess {
 impl ProcessAccess {
     fn broadcast_within_pool(&mut self, pool_name: &'static str, message: impl Message + 'static) {
         self.scheduled_events.push(IngestableEvents::Message {
-            source: self.pid,
             destination: Destination::Pool(pool_name),
             message: MessagePtr::new(message),
         });
@@ -52,7 +51,6 @@ impl ProcessAccess {
 
     fn send_to(&mut self, pid: Pid, message: impl Message + 'static) {
         self.scheduled_events.push(IngestableEvents::Message {
-            source: self.pid,
             destination: Destination::Target(pid),
             message: MessagePtr::new(message),
         });
@@ -71,7 +69,6 @@ impl ProcessAccess {
     fn schedule_timer_after(&mut self, after: Jiffies) -> TimerId {
         let timer_id = unique_id();
         self.scheduled_events.push(IngestableEvents::Timer {
-            pid: self.pid,
             id: timer_id,
             fire_after: after,
         });
@@ -85,6 +82,7 @@ impl ProcessAccess {
             .send(TaskResult {
                 id: self.current_task,
                 pid: self.pid,
+                invocation_time: self.now,
                 events: mem::take(&mut self.scheduled_events),
             })
             .expect("coordinator disconnected");

@@ -86,7 +86,8 @@ impl SeqRunner {
     }
 
     fn dispatch(&mut self, pid: Pid, event: PidEvent) {
-        process_access::prepare(pid, self.core.clock.now());
+        let now = self.core.clock.now();
+        process_access::prepare(pid, now);
         match event {
             PidEvent::Start { base_seed } => {
                 self.procs[pid].on_start(base_seed + pid as u64); // Change seed a little bit and prevent resonance
@@ -100,7 +101,8 @@ impl SeqRunner {
                 self.procs[pid].on_timer(id);
             }
         }
-        self.core.resolve_events(process_access::take_events());
+        self.core
+            .resolve_events(now, pid, process_access::take_events());
     }
 }
 
