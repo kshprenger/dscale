@@ -1,5 +1,6 @@
 use dscale::{services::kv, *};
 
+#[derive(Debug)]
 pub struct BroadcastMessage {
     pub data: u64,
 }

@@ -1,9 +1,13 @@
-use std::{cmp::Reverse, sync::Arc};
+use std::{
+    cmp::Reverse,
+    hint::{self},
+    sync::Arc,
+};
 
-use log::debug;
+use log::{debug, trace};
 
 use crate::{
-    Jiffies, Pid,
+    CompleteStatus, Jiffies, Pid,
     destination::Destination,
     events::{Event, EventQueue, FaultEvent, IngestableEvents, MessageState, PidEvent, TimedEvent},
     message::MessagePtr,
@@ -25,6 +29,11 @@ pub(crate) struct RunnerCore {
     started: bool,
     fault: FaultState,
     pub(super) topology: Arc<Topology>,
+
+    // CompleteStatus checks
+    pub(super) max_steps: Option<usize>,
+    pub(super) deadline: Jiffies,
+    pub(super) steps_made: usize,
 }
 
 impl RunnerCore {
@@ -46,6 +55,9 @@ impl RunnerCore {
             started: false,
             fault: FaultState::new(size),
             topology,
+            max_steps: None,
+            deadline: Jiffies(0),
+            steps_made: 0,
         }
     }
 
@@ -53,6 +65,7 @@ impl RunnerCore {
         for event in events {
             self.event_queue.push(event);
         }
+        trace!("new queue state: {:#?}", self.event_queue);
     }
 
     pub fn mark_started(&mut self) -> bool {
@@ -70,15 +83,20 @@ impl RunnerCore {
         pid_event: PidEvent,
     ) -> Option<PidEvent> {
         match pid_event {
-            PidEvent::Start { .. } => return Some(pid_event),
+            PidEvent::Start { .. } => {
+                hint::cold_path();
+                return Some(pid_event);
+            }
             PidEvent::Message { source, .. } => {
                 match self.network.poll(invocation_time, pid, pid_event) {
                     NetworkPoll::Await(timed_event) => {
                         self.event_queue.push(Reverse(timed_event));
+                        trace!("new queue state: {:#?}", self.event_queue);
                         None
                     }
                     NetworkPoll::Ready(event) => {
                         if self.fault.is_link_broken(pid, source) {
+                            hint::cold_path();
                             debug!("Discarded network message, source: P{source}, target: P{pid}");
                             return None;
                         }
@@ -92,10 +110,22 @@ impl RunnerCore {
 
     pub fn handle_fault_event(&mut self, event: FaultEvent) {
         match event {
-            FaultEvent::BreakLink { pid1, pid2 } => self.fault.break_link(pid1, pid2),
-            FaultEvent::RestoreLink { pid1, pid2 } => self.fault.restore_link(pid1, pid2),
-            FaultEvent::Isolate { pid } => self.fault.isolate(pid),
-            FaultEvent::FinishIsolation { pid } => self.fault.restore(pid),
+            FaultEvent::BreakLink { pid1, pid2 } => {
+                self.fault.break_link(pid1, pid2);
+                debug!("Break link P{pid1}<->P{pid2}");
+            }
+            FaultEvent::RestoreLink { pid1, pid2 } => {
+                self.fault.restore_link(pid1, pid2);
+                debug!("Restored link P{pid1}<->P{pid2}");
+            }
+            FaultEvent::Isolate { pid } => {
+                self.fault.isolate(pid);
+                debug!("Isolated P{pid}");
+            }
+            FaultEvent::FinishIsolation { pid } => {
+                self.fault.restore(pid);
+                debug!("Restored P{pid}");
+            }
         }
     }
 
@@ -126,6 +156,7 @@ impl RunnerCore {
     ) {
         let mut enqueue = |source, target, message, fault: &FaultState| {
             if fault.is_link_broken(source, target) {
+                hint::cold_path();
                 debug!("Discarded network message, source: P{source}, target: P{target}");
                 return;
             }
@@ -138,8 +169,11 @@ impl RunnerCore {
                     state: MessageState::Init,
                 },
             ) {
-                NetworkPoll::Await(event) => self.event_queue.push(Reverse(event)),
-                NetworkPoll::Ready(_) => unreachable!(),
+                NetworkPoll::Await(event) => {
+                    self.event_queue.push(Reverse(event));
+                    trace!("new queue state: {:#?}", self.event_queue);
+                }
+                NetworkPoll::Ready(_) => unsafe { hint::unreachable_unchecked() },
             }
         };
         match destination {
@@ -160,6 +194,35 @@ impl RunnerCore {
                 event: PidEvent::Timer { id },
             },
         }));
+        trace!("new queue state: {:#?}", self.event_queue);
+    }
+
+    pub(super) fn check_steps(&self) -> Option<CompleteStatus> {
+        if let Some(k) = self.max_steps {
+            if self.steps_made >= k {
+                hint::cold_path();
+                return Some(CompleteStatus::Completed {
+                    steps: self.steps_made,
+                });
+            }
+        }
+        None
+    }
+
+    pub(super) fn check_deadline(&self) -> Option<CompleteStatus> {
+        let now = self.clock.now();
+        if now >= self.deadline {
+            hint::cold_path();
+            if now >= self.time_budget {
+                return Some(CompleteStatus::TimeBudgetExhausted {
+                    steps: self.steps_made,
+                });
+            }
+            return Some(CompleteStatus::Completed {
+                steps: self.steps_made,
+            });
+        }
+        None
     }
 }
 

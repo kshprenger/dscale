@@ -1,6 +1,7 @@
 mod bandwidth;
 mod latency;
 
+use std::hint;
 use std::sync::Arc;
 
 pub use bandwidth::BandwidthConfig;
@@ -123,7 +124,7 @@ impl Network {
                     source,
                 }),
             },
-            _ => unreachable!(),
+            _ => unsafe { hint::unreachable_unchecked() },
         }
     }
 }

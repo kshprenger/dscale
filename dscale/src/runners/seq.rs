@@ -1,11 +1,11 @@
-use std::cmp::Reverse;
+use std::{cmp::Reverse, hint};
 
 use crate::{
     Jiffies, Pid, Process,
     events::{Event, PidEvent, TimedEvent},
     process::ProcessPtr,
     random::Seed,
-    runners::{RunStatus, SimulationRunner, core::RunnerCore},
+    runners::{CompleteStatus, SimulationRunner, core::RunnerCore},
     services::process_access::{self, setup_process_access},
 };
 
@@ -18,10 +18,6 @@ impl SeqRunner {
     pub(crate) fn new(core: RunnerCore, procs: Vec<ProcessPtr>, seed: Seed) -> Self {
         setup_process_access(seed, None);
         Self { core, procs }
-    }
-
-    pub(crate) fn seed_events(&mut self, events: Vec<Reverse<TimedEvent>>) {
-        self.core.seed_events(events);
     }
 
     fn ensure_started(&mut self) {
@@ -40,56 +36,58 @@ impl SeqRunner {
         }
     }
 
-    fn run_loop(&mut self, deadline: Jiffies, max_steps: Option<usize>) -> RunStatus {
+    fn run_loop(&mut self, deadline: Jiffies, max_steps: Option<usize>) -> CompleteStatus {
         self.ensure_started();
-        let mut steps = 0;
+        self.core.steps_made = 0;
+        self.core.max_steps = max_steps;
+        self.core.deadline = deadline;
         loop {
-            if let Some(k) = max_steps {
-                if steps >= k {
-                    return RunStatus::Completed { steps };
-                }
+            if let Some(complete_status) = self.core.check_deadline() {
+                return complete_status;
             }
-            if self.core.clock.now() >= self.core.time_budget {
-                return RunStatus::BudgetExhausted { steps };
-            }
-            if self.core.clock.now() >= deadline {
-                return RunStatus::Completed { steps };
+            if let Some(complete_status) = self.core.check_steps() {
+                return complete_status;
             }
             match self.core.event_queue.pop() {
-                None => return RunStatus::NoMoreEvents { steps },
+                None => {
+                    hint::cold_path();
+                    return CompleteStatus::NoMoreEvents {
+                        steps: self.core.steps_made,
+                    };
+                }
                 Some(event) => {
-                    steps += self.step(event.0);
+                    self.step(event.0);
                 }
             }
         }
     }
 
-    fn step(&mut self, timed_event: TimedEvent) -> usize {
+    fn step(&mut self, timed_event: TimedEvent) {
         self.core.advance_time(timed_event.invocation_time);
         match timed_event.event {
             Event::Fault(event) => {
+                hint::cold_path();
                 self.core.handle_fault_event(event);
-                0 // Faults does not count in steps
+                // Faults does not count in steps
             }
             Event::Pid { pid, event } => {
                 if let Some(ready) =
                     self.core
                         .handle_pid_event(timed_event.invocation_time, pid, event)
                 {
-                    self.dispatch(pid, ready);
-                    1
-                } else {
-                    0
+                    self.execute(pid, ready);
+                    self.core.steps_made += 1;
                 }
             }
         }
     }
 
-    fn dispatch(&mut self, pid: Pid, event: PidEvent) {
+    fn execute(&mut self, pid: Pid, event: PidEvent) {
         let now = self.core.clock.now();
         process_access::prepare(pid, now);
         match event {
             PidEvent::Start { base_seed } => {
+                hint::cold_path();
                 self.procs[pid].on_start(base_seed + pid as u64); // Change seed a little bit and prevent resonance
             }
             PidEvent::Message {
@@ -107,16 +105,16 @@ impl SeqRunner {
 }
 
 impl SimulationRunner for SeqRunner {
-    fn run_full_budget(&mut self) -> RunStatus {
+    fn run_full_budget(&mut self) -> CompleteStatus {
         self.run_loop(self.core.time_budget, None)
     }
 
-    fn run_steps(&mut self, k: usize) -> RunStatus {
+    fn run_steps(&mut self, k: usize) -> CompleteStatus {
         self.run_loop(self.core.time_budget, Some(k))
     }
 
-    fn run_sub_budget(&mut self, sub_budget: Jiffies) -> RunStatus {
-        let deadline = self.core.clock.now() + sub_budget;
+    fn run_sub_budget(&mut self, sub_budget: Jiffies) -> CompleteStatus {
+        let deadline = std::cmp::min(self.core.clock.now() + sub_budget, self.core.time_budget);
         self.run_loop(deadline, None)
     }
 }

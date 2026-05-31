@@ -1,3 +1,5 @@
+use std::hint;
+
 /// Collects values until a threshold is reached, then yields them all at once.
 /// Useful for implementing quorum-based logic.
 pub struct Combiner<T: Sized> {
@@ -24,6 +26,7 @@ impl<T: Sized> Combiner<T> {
     /// `None` otherwise. After firing, subsequent calls return `None`.
     pub fn combine(&mut self, value: T) -> Option<Vec<T>> {
         if self.idx >= self.threshold {
+            hint::cold_path();
             return None;
         }
 
@@ -31,6 +34,7 @@ impl<T: Sized> Combiner<T> {
         self.idx += 1;
 
         if self.idx == self.threshold {
+            hint::cold_path();
             Some(std::mem::take(&mut self.values))
         } else {
             None

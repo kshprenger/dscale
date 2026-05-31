@@ -8,22 +8,22 @@ use crate::jiffy::Jiffies;
 
 /// Outcome of a simulation run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RunStatus {
+pub enum CompleteStatus {
     /// Ran all requested steps (for `run_steps`) or the full sub-budget (for `run_sub_budget`).
     Completed { steps: usize },
     /// The total time budget was exhausted.
-    BudgetExhausted { steps: usize },
+    TimeBudgetExhausted { steps: usize },
     /// No more events to process — the simulation has quiesced.
     NoMoreEvents { steps: usize },
 }
 
-impl RunStatus {
+impl CompleteStatus {
     /// Number of steps that were actually executed.
     pub fn steps(&self) -> usize {
         match *self {
-            RunStatus::Completed { steps }
-            | RunStatus::BudgetExhausted { steps }
-            | RunStatus::NoMoreEvents { steps } => steps,
+            CompleteStatus::Completed { steps }
+            | CompleteStatus::TimeBudgetExhausted { steps }
+            | CompleteStatus::NoMoreEvents { steps } => steps,
         }
     }
 }
@@ -32,16 +32,16 @@ impl RunStatus {
 pub trait SimulationRunner {
     /// Runs the simulation until the total time budget is exhausted
     /// or no more events remain.
-    fn run_full_budget(&mut self) -> RunStatus;
+    fn run_full_budget(&mut self) -> CompleteStatus;
 
     /// Runs up to `k` steps and returns the outcome.
     ///
     /// The simulation can be resumed by calling this method again.
-    fn run_steps(&mut self, k: usize) -> RunStatus;
+    fn run_steps(&mut self, k: usize) -> CompleteStatus;
 
     /// Runs the simulation for at most `sub_budget` additional time.
     ///
     /// Stops early if the total time budget is hit or no more events remain.
     /// The simulation can be resumed by calling any run method again.
-    fn run_sub_budget(&mut self, sub_budget: Jiffies) -> RunStatus;
+    fn run_sub_budget(&mut self, sub_budget: Jiffies) -> CompleteStatus;
 }

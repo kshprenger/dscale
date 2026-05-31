@@ -1,5 +1,6 @@
 use dscale::{services::kv, *};
 
+#[derive(Debug)]
 pub enum LazyPingPongMessage {
     Ping,
     DelayedPong,
@@ -49,7 +50,7 @@ impl Process for LazyPingPong {
     }
 
     fn on_timer(&mut self, timer_id: TimerId) {
-        dscale_debug!("Timer {} fired", timer_id);
+        dscale_debug!("Timer {timer_id} fired");
 
         let heartbeat_id = self.heartbeat_timer;
         if timer_id == heartbeat_id {

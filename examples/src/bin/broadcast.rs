@@ -1,14 +1,12 @@
 use dscale::{services::kv, *};
-use examples::broadcast::BroadcastProcess;
+use examples::{SOME_POOL, broadcast::BroadcastProcess};
 
 fn main() {
-    let pool_name = "pool";
-
     let mut sim = SimulationBuilder::default()
-        .add_pool::<BroadcastProcess>(pool_name, 5)
+        .add_pool::<BroadcastProcess>(SOME_POOL, 5)
         .vnic_bandwidth(BandwidthConfig::Unbounded)
         .within_pool_latency(
-            pool_name,
+            SOME_POOL,
             Distr::Uniform {
                 low: Jiffies(0),
                 high: Jiffies(10),

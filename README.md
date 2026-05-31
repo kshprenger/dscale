@@ -107,12 +107,20 @@ When is the parallel scheduler efficient?
 2. on_message/on_timer execution takes most of the simulation time
 3. Independent work inside on_message/on_timer handlers (not so much synchronization)
 
+#### Omtimizations
+
+For faster simulations we advise you to use these settings in your `Cargo.toml`:
+
+```rust
+[profile.release]
+lto = "fat"           # Link Time Optimization: enables cross-crate optimizations
+codegen-units = 1     # Reduces parallelism in code generation for better optimization
+panic = "abort"       # Removes stack unwinding code, slightly smaller and faster binary
+```
+
 #### Fault Injection
 
 DScale supports injecting network faults into simulations. Faults are scheduled as events — you specify when a fault starts and when it ends.
-
-> [!CAUTION]
-> Fault injection is only supported in single-threaded (`sequential`) mode. Using faults with `parallel` mode will panic at build time.
 
 ```rust
 let mut runner = SimulationBuilder::default()
@@ -152,8 +160,8 @@ runner.run_full_budget();
 | `vnic_bandwidth`                                     | Configures per-process network bandwidth limits for "virtual" NIC. `Bounded{usize,usize}`: limits bandwidth (bytes per jiffy). `Unbounded`: no bandwidth limits (default) |
 | `seq_sched`                                          | Selects single-threaded execution (default). Mutually exclusive with `par_sched` — calling both panics                                                                    |
 | `par_sched(threads)`                                 | Selects parallel execution with the given number of worker threads. Mutually exclusive with `seq_sched` — calling both panics                                             |
-| `break_link(start, end, pid1, pid2)`                 | Breaks the link between two pids for the given time interval. Requires `FAULT=on`. sequential mode only                                                                   |
-| `isolate(start, end, pid)`                           | Isolates a pid (breaks all its links) for the given time interval. Requires `FAULT=on`. sequential mode only                                                              |
+| `break_link(start, end, pid1, pid2)`                 | Breaks the link between two pids for the given time interval.                                                                                                             |
+| `isolate(start, end, pid)`                           | Isolates a pid (breaks all its links) for the given time interval.                                                                                                        |
 | `name`                                               | Gives simulation instance the name                                                                                                                                        |
 | `build`                                              | Finalizes configuration and returns a simulation runner                                                                                                                   |
 
@@ -205,7 +213,7 @@ These functions are available globally but must be called within the context of 
 Thread-safe store for passing shared state, metrics, or configuration between processes or back to the host.
 
 > [!WARNING]  
-> (1) You can't call these functions from a custom Default trait definition for your process. If it is the case, use the on_start handler. (2) High modify load on the same key(s) may introduce high contention and performance reduction when used with the parallel scheduler.
+> (1) You can't call kv functions from a custom Default trait definition for your process. If it is the case, use the on_start handler. (2) High modify load on the same key(s) may introduce high contention and performance degradation when used with the parallel scheduler.
 
 | Function          | Description                                                      |
 | ----------------- | ---------------------------------------------------------------- |
@@ -247,7 +255,7 @@ DScale output is controlled via the `RUST_LOG` environment variable.
 - **`RUST_LOG=full::path::to::your::file::or::crate=[level],another::path=[level]`**: Filter events only for your specific file or crate.
 
 > [!WARNING]  
-> `RUST_LOG=[level > info]` only work without the `--release` flag.
+> `RUST_LOG=[level > info]` only works without the `--release` flag.
 
 ## Examples
 
@@ -255,7 +263,7 @@ You can find usage examples [here](https://codeberg.org/kshprenger/dscale/src/br
 
 ## Paper
 
-You can find paper describing algorithms behind dscale [here](https://codeberg.org/kshprenger/dscale/src/branch/main/paper.pdf)
+You can find paper describing algorithms behind dscale [here](https://codeberg.org/kshprenger/dscale-paper/src/branch/applied26)
 
 ## Thanks to
 

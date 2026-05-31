@@ -2,8 +2,9 @@ use std::time::{Duration, Instant};
 
 use dscale::{services::kv, *};
 
-pub const WORK_DURATION_KEY: &str = "work_duration";
+use crate::WORK_DURATION;
 
+#[derive(Debug)]
 pub struct SomeMessage {}
 
 impl Message for SomeMessage {}
@@ -22,7 +23,7 @@ impl HeavyProcess {
 
 impl Process for HeavyProcess {
     fn on_start(&mut self, _seed: Seed) {
-        self.work_duration = kv::get::<Duration>(WORK_DURATION_KEY);
+        self.work_duration = kv::get::<Duration>(WORK_DURATION);
         schedule_timer_after(Jiffies(100));
     }
 

@@ -1,20 +1,22 @@
 use dscale::{services::kv, *};
-use examples::bandwidth::{Receiver, Sender};
+use examples::{
+    RECV_POOL, SEND_POOL,
+    bandwidth::{Receiver, Sender},
+};
 
 fn main() {
     let base = || {
-        let (send_pool, recv_pool) = ("senders", "receivers");
         SimulationBuilder::default()
-            .add_pool::<Sender>(send_pool, 1)
-            .add_pool::<Receiver>(recv_pool, 1)
+            .add_pool::<Sender>(SEND_POOL, 1)
+            .add_pool::<Receiver>(RECV_POOL, 1)
             .vnic_bandwidth(BandwidthConfig::Unbounded)
             .default_latency(Distr::Uniform {
                 low: Jiffies(0),
                 high: Jiffies(10),
             })
             .between_pool_latency(
-                send_pool,
-                recv_pool,
+                SEND_POOL,
+                RECV_POOL,
                 Distr::Uniform {
                     low: Jiffies(10),
                     high: Jiffies(10),

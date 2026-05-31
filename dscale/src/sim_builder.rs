@@ -61,7 +61,7 @@ impl Default for SimulationBuilder {
 
 impl SimulationBuilder {
     /// Creates a named pool of `size` processes of type `P`.
-    /// Every process is also added to [`GLOBAL_POOL`].
+    /// Every process is also added to the [`GLOBAL_POOL`].
     pub fn add_pool<P: Process + Default + Send + 'static>(
         mut self,
         name: &str,
@@ -300,7 +300,7 @@ impl SimulationBuilder {
 
         let services = Arc::new(Services::new(topology.clone()));
 
-        let runner_core = RunnerCore::new(
+        let mut runner_core = RunnerCore::new(
             services.clone(),
             self.seed,
             network,
@@ -309,17 +309,14 @@ impl SimulationBuilder {
             topology.clone(),
         );
 
+        runner_core.seed_events(self.fault_events);
+
         match self.flavor.unwrap_or_default() {
             SimulationFlavor::Seq => {
-                let mut runner = SeqRunner::new(runner_core, procs, self.seed);
-                runner.seed_events(self.fault_events);
+                let runner = SeqRunner::new(runner_core, procs, self.seed);
                 Box::new(runner)
             }
             SimulationFlavor::Par(threads) => {
-                assert!(
-                    self.fault_events.is_empty(),
-                    "Fault injection is not supported in parallel mode"
-                );
                 let workers = Workers::new(services, procs, threads, self.seed);
                 Box::new(ScalableRunner::new(
                     runner_core,

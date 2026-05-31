@@ -11,7 +11,7 @@ impl Clock {
     pub(super) fn fast_forward(&mut self, future: Jiffies) {
         debug_assert!(self.now <= future, "Future < Present");
         if self.now < future {
-            debug!("Global time: {} -> {future}", self.now);
+            debug!("Global time changed: {} -> {future}", self.now);
             self.now = future;
         }
     }

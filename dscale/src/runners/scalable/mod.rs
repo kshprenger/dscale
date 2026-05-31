@@ -3,17 +3,18 @@ pub(crate) mod task;
 mod thread_number;
 mod workers;
 
+use log::trace;
 pub use thread_number::ThreadNumber;
 pub(crate) use workers::Workers;
 
-use std::{cmp::Reverse, collections::VecDeque, sync::mpsc::RecvError};
+use std::{cmp::Reverse, collections::VecDeque, hint, usize};
 
 use crate::{
     Pid,
     events::{Event, PidEvent},
     jiffy::Jiffies,
     runners::{
-        RunStatus, SimulationRunner,
+        CompleteStatus, SimulationRunner,
         core::RunnerCore,
         scalable::task::{TaskId, TaskIndex, TaskResult},
     },
@@ -42,7 +43,9 @@ impl ScalableRunner {
             window_delta: safe_window,
             on_execution: TaskIndex::new(4 * num_procs),
             busy: vec![false; num_procs],
-            waiting: (0..num_procs).map(|_| VecDeque::new()).collect(),
+            waiting: (0..num_procs)
+                .map(|_| VecDeque::with_capacity(256))
+                .collect(),
         }
     }
 
@@ -63,6 +66,7 @@ impl ScalableRunner {
 
     fn schedule(&mut self, task_id: TaskId, pid: Pid, event: PidEvent) {
         self.on_execution.push(Reverse(task_id));
+        trace!("new on_execution state: {:#?}", self.on_execution);
         if self.busy[pid] {
             self.waiting[pid].push_back((task_id, event));
         } else {
@@ -73,72 +77,63 @@ impl ScalableRunner {
 }
 
 impl SimulationRunner for ScalableRunner {
-    fn run_full_budget(&mut self) -> RunStatus {
-        self.ensure_started();
-        let time_budget = self.core.time_budget;
-        let status = self.coordinate(None, time_budget);
-        self.join_workers();
-        status
+    fn run_full_budget(&mut self) -> CompleteStatus {
+        self.run(None, self.core.time_budget)
     }
 
-    fn run_steps(&mut self, k: usize) -> RunStatus {
-        self.ensure_started();
-        let time_budget = self.core.time_budget;
-        let status = self.coordinate(Some(k), time_budget);
-        self.join_workers();
-        status
+    fn run_steps(&mut self, k: usize) -> CompleteStatus {
+        self.run(Some(k), self.core.time_budget)
     }
 
-    fn run_sub_budget(&mut self, sub_budget: Jiffies) -> RunStatus {
-        self.ensure_started();
+    fn run_sub_budget(&mut self, sub_budget: Jiffies) -> CompleteStatus {
         let deadline = std::cmp::min(self.core.clock.now() + sub_budget, self.core.time_budget);
-        let status = self.coordinate(None, deadline);
-        self.join_workers();
-        status
+        self.run(None, deadline)
     }
 }
 
 impl ScalableRunner {
-    fn coordinate(&mut self, max_steps: Option<usize>, deadline: Jiffies) -> RunStatus {
-        let mut steps: usize = 0;
+    fn run(&mut self, max_steps: Option<usize>, deadline: Jiffies) -> CompleteStatus {
+        self.ensure_started();
+        let status = self.coordinate(max_steps, deadline);
+        self.join_workers();
+        status
+    }
+
+    fn coordinate(&mut self, max_steps: Option<usize>, deadline: Jiffies) -> CompleteStatus {
+        self.core.steps_made = 0;
+        self.core.max_steps = max_steps;
+        self.core.deadline = deadline;
+        self.try_advance(); // May be this is not the first coordinate call. (suspended from previous run before try_advance())
         loop {
-            if let Some(k) = max_steps {
-                if steps >= k {
-                    return RunStatus::Completed { steps };
-                }
+            if let Some(complete_status) = self.core.check_steps() {
+                return complete_status;
+            }
+
+            if self.on_execution.is_empty() {
+                hint::cold_path();
+                return CompleteStatus::NoMoreEvents {
+                    steps: self.core.steps_made,
+                };
             }
 
             match self.workers.next_result() {
                 Ok(first) => {
                     self.ingest(first);
-                    steps += 1;
-                    let global_now = self.core.clock.now();
-                    if global_now >= deadline {
-                        if global_now >= self.core.time_budget {
-                            return RunStatus::BudgetExhausted { steps };
-                        }
-                        return RunStatus::Completed { steps };
+                    if let Some(complete_status) = self.core.check_deadline() {
+                        return complete_status;
                     }
-
-                    if let Some(k) = max_steps {
-                        if steps >= k {
-                            return RunStatus::Completed { steps };
-                        }
+                    if let Some(complete_status) = self.core.check_steps() {
+                        return complete_status;
                     }
-
                     while let Some(result) = self.workers.try_next_result() {
                         self.ingest(result);
-                        steps += 1;
-                        if let Some(k) = max_steps {
-                            if steps >= k {
-                                return RunStatus::Completed { steps };
-                            }
+                        if let Some(complete_status) = self.core.check_steps() {
+                            return complete_status;
                         }
                     }
-
                     self.try_advance();
                 }
-                Err(RecvError) => {
+                Err(_) => {
                     unreachable!("unexpected worker disconnection")
                 }
             }
@@ -146,6 +141,8 @@ impl ScalableRunner {
     }
 
     fn ingest(&mut self, task_result: TaskResult) {
+        trace!("ingesting task result: {:#?}", task_result);
+        self.core.steps_made += 1;
         let source = task_result.pid;
         let now = task_result.invocation_time;
         self.core.resolve_events(now, source, task_result.events);
@@ -159,28 +156,22 @@ impl ScalableRunner {
     }
 
     fn try_advance(&mut self) {
-        if self.try_move_window() {
-            self.spawn_within_window();
-        }
+        self.try_move_window();
+        self.spawn_within_window();
     }
 
-    fn try_move_window(&mut self) -> bool {
+    fn try_move_window(&mut self) {
         if let Some(top) = self.on_execution.peek() {
-            if self.core.clock.now() == top.0.0 {
-                return false;
-            }
-            // There is still some top task executing in window — move to this task
+            // There is still some top task executing in the window — move to this task
             self.core.advance_time(top.0.0);
 
-            // No tasks in window — try to find new next task outside window
+            // No tasks in the window — try to find new task outside the window
         } else if let Some(next_event) = self.core.event_queue.peek() {
             self.core.advance_time(next_event.0.invocation_time);
         } else {
-            // No more events — quiesced. Coordinate will exit on the next
-            // iteration when it blocks on next_result and no workers are busy.
-            return false;
+            // No more events — quiesced.
+            // Coordinate will exit on the next iteration
         }
-        true
     }
 
     fn spawn_within_window(&mut self) {
@@ -189,10 +180,12 @@ impl ScalableRunner {
             if t - self.core.clock.now() > self.window_delta {
                 break;
             }
-            let next_event = self.core.event_queue.pop().unwrap().0;
+
+            let next_event = unsafe { self.core.event_queue.pop().unwrap_unchecked().0 };
 
             match next_event.event {
                 Event::Fault(event) => {
+                    hint::cold_path();
                     // Do not spawn faults.
                     // This also leads to the fact faults will not be counted as steps.
                     self.core.handle_fault_event(event);
@@ -214,7 +207,7 @@ impl ScalableRunner {
         while self.busy.iter().any(|&b| b) {
             match self.workers.next_result() {
                 Ok(result) => self.busy[result.pid] = false,
-                Err(RecvError) => unreachable!("unexpected worker disconnection"),
+                Err(_) => unreachable!("unexpected worker disconnection"),
             }
         }
     }

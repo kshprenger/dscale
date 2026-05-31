@@ -1,7 +1,8 @@
 use dscale::{services::kv, *};
 
-pub const RING_POOL_NAME: &str = "pool";
+use crate::SOME_POOL;
 
+#[derive(Debug)]
 pub struct RingMessage {}
 
 impl Message for RingMessage {}
@@ -13,7 +14,7 @@ pub struct Ring {
 
 impl Process for Ring {
     fn on_start(&mut self, _seed: Seed) {
-        self.ring_size = list_pool(RING_POOL_NAME).len();
+        self.ring_size = list_pool(SOME_POOL).len();
         if pid() == 0 {
             self.pass_next();
         }

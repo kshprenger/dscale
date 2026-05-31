@@ -1,4 +1,4 @@
-use std::{any::Any, sync::Arc};
+use std::{any::Any, fmt::Debug, sync::Arc};
 
 fn static_zst<T: Message + 'static>() -> MessagePtr {
     let reference: &'static T = unsafe { &*std::ptr::NonNull::<T>::dangling().as_ptr() };
@@ -9,7 +9,7 @@ fn static_zst<T: Message + 'static>() -> MessagePtr {
 ///
 /// The optional [`Message::virtual_size`] method controls bandwidth simulation.
 /// If bandwidth is unbounded, the default (zero) is fine.
-pub trait Message: Any + Send + Sync {
+pub trait Message: Any + Send + Sync + Debug {
     /// Size in bytes used for bandwidth simulation.
     /// Can exceed the real memory footprint to model heavy payloads.
     /// Defaults to 0 (no bandwidth cost).
@@ -22,7 +22,7 @@ pub trait Message: Any + Send + Sync {
 ///
 /// Provides type-safe downcasting to recover the concrete message type.
 /// For zero-sized messages, avoids heap allocation entirely.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub enum MessagePtr {
     Shared(Arc<dyn Message>),
     Static(&'static dyn Message),

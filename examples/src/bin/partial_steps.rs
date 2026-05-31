@@ -1,35 +1,44 @@
-use dscale::{log::info, services::kv, *};
-use examples::ring::{RING_POOL_NAME, Ring};
+use dscale::{ThreadNumber::MatchCores, log::info, services::kv, *};
+use examples::{SOME_POOL, ring::Ring};
 
 fn main() {
-    let mut sim = SimulationBuilder::default()
-        .add_pool::<Ring>(RING_POOL_NAME, 100)
-        .vnic_bandwidth(BandwidthConfig::Unbounded)
-        .within_pool_latency(
-            RING_POOL_NAME,
-            Distr::Uniform {
-                low: Jiffies(1),
-                high: Jiffies(10),
-            },
-        )
-        .time_budget(Jiffies(1_000_000))
-        .seq_sched()
-        .seed(42)
-        .build();
+    macro_rules! base_runner {
+        () => {
+            SimulationBuilder::default()
+                .add_pool::<Ring>(SOME_POOL, 100)
+                .vnic_bandwidth(BandwidthConfig::Unbounded)
+                .within_pool_latency(
+                    SOME_POOL,
+                    Distr::Uniform {
+                        low: Jiffies(1),
+                        high: Jiffies(10),
+                    },
+                )
+                .time_budget(Jiffies(1_000_000))
+                .seed(42)
+        };
+    }
 
+    run_sim(base_runner!().seq_sched().build());
+    run_sim(base_runner!().par_sched(MatchCores).build());
+}
+
+fn run_sim(mut runner: Box<dyn SimulationRunner>) {
     kv::set::<usize>("passes", 0);
-
     let mut total_steps = 0;
     loop {
-        let status = sim.run_steps(1000);
+        let status = runner.run_steps(1000);
         total_steps += status.steps();
         info!(
             "status={status:?}, passes={}, total_steps={total_steps}",
             kv::get::<usize>("passes"),
         );
         match status {
-            RunStatus::Completed { .. } => {}
-            RunStatus::BudgetExhausted { .. } | RunStatus::NoMoreEvents { .. } => break,
+            CompleteStatus::Completed { .. } => {}
+            CompleteStatus::TimeBudgetExhausted { .. } | CompleteStatus::NoMoreEvents { .. } => {
+                break;
+            }
         }
     }
+    assert_eq!(total_steps, 181784)
 }

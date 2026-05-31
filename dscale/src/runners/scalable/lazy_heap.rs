@@ -1,15 +1,16 @@
-use std::{collections::BinaryHeap, hash::Hash};
+use std::{collections::BinaryHeap, fmt::Debug, hash::Hash};
 
 use rustc_hash::FxHashMap;
 
-pub struct LazyHeap<T: Ord + Hash + Eq + Clone> {
+#[derive(Debug)]
+pub struct LazyRemoveBinHeap<T: Ord + Hash + Eq + Clone> {
     heap: BinaryHeap<T>,
     tombstones: FxHashMap<T, ()>,
 }
 
-impl<T: Ord + Hash + Eq + Clone> LazyHeap<T> {
+impl<T: Ord + Hash + Eq + Clone + Debug> LazyRemoveBinHeap<T> {
     pub fn new(prealloc_size: usize) -> Self {
-        LazyHeap {
+        LazyRemoveBinHeap {
             heap: BinaryHeap::with_capacity(prealloc_size.next_power_of_two()),
             tombstones: FxHashMap::default(),
         }
@@ -26,6 +27,10 @@ impl<T: Ord + Hash + Eq + Clone> LazyHeap<T> {
     pub fn peek(&mut self) -> Option<&T> {
         self.evict_tombstones();
         self.heap.peek()
+    }
+
+    pub fn is_empty(&mut self) -> bool {
+        self.peek().is_none()
     }
 
     fn evict_tombstones(&mut self) {

@@ -1,5 +1,8 @@
 use dscale::{services::kv, *};
 
+use crate::RECV_POOL;
+
+#[derive(Debug)]
 pub struct DataMessage {
     pub real_payload: u64,
 }
@@ -23,7 +26,7 @@ impl Process for Sender {
     }
 
     fn on_timer(&mut self, _id: TimerId) {
-        send_to(1, DataMessage { real_payload: 42 });
+        send_random_from_pool(RECV_POOL, DataMessage { real_payload: 42 });
         schedule_timer_after(Jiffies(1));
     }
 }
@@ -35,7 +38,7 @@ impl Process for Receiver {
     fn on_start(&mut self, _seed: Seed) {}
 
     fn on_message(&mut self, _from: Pid, message: MessagePtr) {
-        let _ = message.as_type::<DataMessage>();
+        assert!(message.is::<DataMessage>());
         kv::modify::<usize>("messages_received", |x| *x += 1);
     }
 

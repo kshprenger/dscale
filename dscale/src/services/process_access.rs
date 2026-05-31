@@ -123,7 +123,7 @@ pub(crate) fn take_events() -> IngestableEventBatch {
 /// Schedules a timer for the current process, firing after the given delay.
 /// Returns a [`TimerId`] that will be passed to [`crate::Process::on_timer`].
 pub fn schedule_timer_after(after: Jiffies) -> TimerId {
-    dscale_debug!("[Access] scheduling timer after {after}");
+    dscale_debug!("scheduling timer after {after}");
     with_process_access(|access| access.schedule_timer_after(after))
 }
 
@@ -134,25 +134,25 @@ pub fn broadcast(message: impl Message + 'static) {
 
 /// Sends a message to all processes within the named pool.
 pub fn broadcast_within_pool(pool: &'static str, message: impl Message + 'static) {
-    dscale_debug!("[Access] broadcasting within: {pool}");
+    dscale_debug!("broadcasting within: {pool}");
     with_process_access(|access| access.broadcast_within_pool(pool, message));
 }
 
 /// Sends a message to the process with the given pid.
 pub fn send_to(pid: Pid, message: impl Message + 'static) {
-    dscale_debug!("[Access] sending to: P{pid}");
+    dscale_debug!("sending to: P{pid}");
     with_process_access(|access| access.send_to(pid, message));
 }
 
 /// Sends a message to a randomly chosen process from [`GLOBAL_POOL`].
 pub fn send_random(message: impl Message + 'static) {
-    dscale_debug!("[Access] sending random P from GLOBAL_POOL");
+    dscale_debug!("sending random P from GLOBAL_POOL");
     with_process_access(|access| access.send_random_from_pool(GLOBAL_POOL, message));
 }
 
 /// Sends a message to a randomly chosen process from the named pool.
 pub fn send_random_from_pool(pool: &'static str, message: impl Message + 'static) {
-    dscale_debug!("[Access] sending random from pool {pool}");
+    dscale_debug!("sending random from pool {pool}");
     with_process_access(|access| access.send_random_from_pool(pool, message));
 }
 

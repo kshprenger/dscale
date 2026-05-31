@@ -1,16 +1,16 @@
 use std::time::Instant;
 
 use dscale::{services::kv, *};
-use examples::ring::{RING_POOL_NAME, Ring};
+use examples::{SOME_POOL, ring::Ring};
 
 fn main() {
     let ring_size = 1000;
 
     let mut sim = SimulationBuilder::default()
-        .add_pool::<Ring>(RING_POOL_NAME, ring_size)
+        .add_pool::<Ring>(SOME_POOL, ring_size)
         .vnic_bandwidth(BandwidthConfig::Unbounded)
         .within_pool_latency(
-            RING_POOL_NAME,
+            SOME_POOL,
             Distr::Uniform {
                 low: Jiffies(1),
                 high: Jiffies(10),

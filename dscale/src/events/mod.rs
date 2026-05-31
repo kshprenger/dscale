@@ -6,6 +6,7 @@ use std::{cmp::Reverse, collections::BinaryHeap};
 
 use crate::{Jiffies, MessagePtr, Pid, TimerId, random::Seed};
 
+#[derive(Debug)]
 pub(crate) enum MessageState {
     Init,
     AwaitLatency,
@@ -13,11 +14,13 @@ pub(crate) enum MessageState {
     AwaitRecvBandwidth,
 }
 
+#[derive(Debug)]
 pub(crate) enum Event {
     Fault(FaultEvent),
     Pid { pid: Pid, event: PidEvent },
 }
 
+#[derive(Debug)]
 pub(crate) enum FaultEvent {
     BreakLink { pid1: Pid, pid2: Pid },
     RestoreLink { pid1: Pid, pid2: Pid },
@@ -25,6 +28,7 @@ pub(crate) enum FaultEvent {
     FinishIsolation { pid: Pid },
 }
 
+#[derive(Debug)]
 pub(crate) enum PidEvent {
     Start {
         base_seed: Seed,
@@ -39,6 +43,7 @@ pub(crate) enum PidEvent {
     },
 }
 
+#[derive(Debug)]
 pub(crate) struct TimedEvent {
     pub(crate) invocation_time: Jiffies,
     pub(crate) event: Event,

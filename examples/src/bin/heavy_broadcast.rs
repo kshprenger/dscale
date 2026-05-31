@@ -4,7 +4,7 @@ use std::{
 };
 
 use dscale::{services::kv, *};
-use examples::heavy_broadcast::{HeavyProcess, WORK_DURATION_KEY};
+use examples::{WORK_DURATION, heavy_broadcast::HeavyProcess};
 
 fn main() {
     let k_steps = 500_000;
@@ -38,7 +38,7 @@ fn main() {
 
                     {
                         let mut seq = base_sim!().seed(i + j).seq_sched().build();
-                        kv::set::<Duration>(WORK_DURATION_KEY, Duration::from_micros(i));
+                        kv::set::<Duration>(WORK_DURATION, Duration::from_micros(i));
                         let start = Instant::now();
                         seq.run_steps(k_steps);
                         seq_elapsed = start.elapsed();
@@ -49,7 +49,7 @@ fn main() {
                             .seed(i + j)
                             .par_sched(ThreadNumber::MatchCores)
                             .build();
-                        kv::set::<Duration>(WORK_DURATION_KEY, Duration::from_micros(i));
+                        kv::set::<Duration>(WORK_DURATION, Duration::from_micros(i));
                         let start = Instant::now();
                         par.run_steps(k_steps);
                         par_elapsed = start.elapsed();

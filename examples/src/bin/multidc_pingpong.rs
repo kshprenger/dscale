@@ -1,18 +1,21 @@
 use dscale::{services::kv, *};
-use examples::multidc_pingpong::{PINGERS_POOL_NAME, PONGERS_POOL_NAME, PingProcess, PongProcess};
+use examples::{
+    PING_POOL, PONG_POOL,
+    multidc_pingpong::{PingProcess, PongProcess},
+};
 
 fn main() {
     let mut sim = SimulationBuilder::default()
-        .add_pool::<PingProcess>(PINGERS_POOL_NAME, 3)
-        .add_pool::<PongProcess>(PONGERS_POOL_NAME, 2)
+        .add_pool::<PingProcess>(PING_POOL, 3)
+        .add_pool::<PongProcess>(PONG_POOL, 2)
         .vnic_bandwidth(BandwidthConfig::Unbounded)
         .default_latency(Distr::Uniform {
             low: Jiffies(0),
             high: Jiffies(10),
         })
         .between_pool_latency(
-            PINGERS_POOL_NAME,
-            PONGERS_POOL_NAME,
+            PING_POOL,
+            PONG_POOL,
             Distr::Uniform {
                 low: Jiffies(10),
                 high: Jiffies(20),
