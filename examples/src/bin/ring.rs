@@ -6,7 +6,7 @@ use examples::{SOME_POOL, ring::Ring};
 fn main() {
     let ring_size = 1000;
 
-    let mut sim = SimulationBuilder::default()
+    let mut sim = SimulationBuilder::new()
         .add_pool::<Ring>(SOME_POOL, ring_size)
         .vnic_bandwidth(BandwidthConfig::Unbounded)
         .within_pool_latency(
@@ -19,6 +19,7 @@ fn main() {
         .time_budget(Jiffies(100_000_000))
         .seq_sched()
         .seed(5)
+        .name("ring simulation")
         .build();
 
     kv::set::<usize>("passes", 0);

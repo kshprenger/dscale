@@ -1,3 +1,19 @@
+// DScale: deterministic distributed systems simulator
+// Copyright (C) 2026  Konstantin Shprenger
+
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
 use std::{
     cmp::Reverse,
     hint::{self},
@@ -65,7 +81,7 @@ impl RunnerCore {
         for event in events {
             self.event_queue.push(event);
         }
-        trace!("new queue state: {:#?}", self.event_queue);
+        trace!("new event queue state:\n{:#?}", self.event_queue);
     }
 
     pub fn mark_started(&mut self) -> bool {
@@ -91,7 +107,7 @@ impl RunnerCore {
                 match self.network.poll(invocation_time, pid, pid_event) {
                     NetworkPoll::Await(timed_event) => {
                         self.event_queue.push(Reverse(timed_event));
-                        trace!("new queue state: {:#?}", self.event_queue);
+                        trace!("new event queue state:\n{:#?}", self.event_queue);
                         None
                     }
                     NetworkPoll::Ready(event) => {
@@ -171,7 +187,7 @@ impl RunnerCore {
             ) {
                 NetworkPoll::Await(event) => {
                     self.event_queue.push(Reverse(event));
-                    trace!("new queue state: {:#?}", self.event_queue);
+                    trace!("new event queue state:\n{:#?}", self.event_queue);
                 }
                 NetworkPoll::Ready(_) => unsafe { hint::unreachable_unchecked() },
             }
@@ -194,7 +210,7 @@ impl RunnerCore {
                 event: PidEvent::Timer { id },
             },
         }));
-        trace!("new queue state: {:#?}", self.event_queue);
+        trace!("new event queue state:\n{:#?}", self.event_queue);
     }
 
     pub(super) fn check_steps(&self) -> Option<CompleteStatus> {

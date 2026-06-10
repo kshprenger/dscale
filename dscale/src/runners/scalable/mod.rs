@@ -1,3 +1,19 @@
+// DScale: deterministic distributed systems simulator
+// Copyright (C) 2026  Konstantin Shprenger
+
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
 mod lazy_heap;
 pub(crate) mod task;
 mod thread_number;
@@ -66,7 +82,6 @@ impl ScalableRunner {
 
     fn schedule(&mut self, task_id: TaskId, pid: Pid, event: PidEvent) {
         self.on_execution.push(Reverse(task_id));
-        trace!("new on_execution state: {:#?}", self.on_execution);
         if self.busy[pid] {
             self.waiting[pid].push_back((task_id, event));
         } else {
@@ -141,7 +156,7 @@ impl ScalableRunner {
     }
 
     fn ingest(&mut self, task_result: TaskResult) {
-        trace!("ingesting task result: {:#?}", task_result);
+        trace!("ingesting task result:\n{:#?}", task_result);
         self.core.steps_made += 1;
         let source = task_result.pid;
         let now = task_result.invocation_time;

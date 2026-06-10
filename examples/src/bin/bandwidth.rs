@@ -6,7 +6,7 @@ use examples::{
 
 fn main() {
     let base = || {
-        SimulationBuilder::default()
+        SimulationBuilder::new()
             .add_pool::<Sender>(SEND_POOL, 1)
             .add_pool::<Receiver>(RECV_POOL, 1)
             .vnic_bandwidth(BandwidthConfig::Unbounded)

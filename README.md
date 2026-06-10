@@ -15,6 +15,7 @@ Messages must implement the `Message` trait, which allows defining a `virtual_si
 ```rust
 use dscale::*;
 
+#[derive(Debug)]
 struct MyMessage {
     data: u32,
 }
@@ -48,7 +49,7 @@ impl Process for MyProcess {
 
     fn on_message(&mut self, from: Pid, message: MessagePtr) {
         if let Some(msg) = message.try_as_type::<MyMessage>() {
-            dscale_debug!("Received message from {}: {}", from, msg.data);
+            dscale_debug!("Received message from {from}: {}", msg.data);
         }
     }
 
@@ -66,7 +67,7 @@ Use `SimulationBuilder` to configure the topology, network constraints, and star
 use dscale::*;
 
 fn main() {
-    let mut runner = SimulationBuilder::default()
+    let mut runner = SimulationBuilder::new()
         .add_pool::<MyClient>("Client", 1)
         .add_pool::<MyServer>("Server", 3)
         .default_latency(Distr::Uniform{low: Jiffies(1), high: Jiffies(5)})
@@ -91,7 +92,7 @@ fn main() {
 For large simulations, enable parallel execution to distribute process steps across multiple threads:
 
 ```rust
-let mut runner = SimulationBuilder::default()
+let mut runner = SimulationBuilder::new()
     .add_pool::<MyProcess>("Nodes", 1000)
     .within_pool_latency("Nodes", Distr::Uniform{low: Jiffies(1), high: Jiffies(10)})
     .time_budget(Jiffies(1_000_000))
@@ -123,7 +124,7 @@ panic = "abort"       # Removes stack unwinding code, slightly smaller and faste
 DScale supports injecting network faults into simulations. Faults are scheduled as events — you specify when a fault starts and when it ends.
 
 ```rust
-let mut runner = SimulationBuilder::default()
+let mut runner = SimulationBuilder::new()
     .add_pool::<MyProcess>("Nodes", 5)
     .within_pool_latency("Nodes", Distr::Uniform{low: Jiffies(1), high: Jiffies(5)})
     .time_budget(Jiffies(1_000_000))
@@ -259,11 +260,11 @@ DScale output is controlled via the `RUST_LOG` environment variable.
 
 ## Examples
 
-You can find usage examples [here](https://codeberg.org/kshprenger/dscale/src/branch/main/examples)
+You can find usage examples [here](https://codeberg.org/kshprenger/dscale/src/branch/master/examples)
 
 ## Paper
 
-You can find paper describing algorithms behind dscale [here](https://codeberg.org/kshprenger/dscale-paper/src/branch/applied26)
+You can find paper describing algorithms behind dscale [here](https://codeberg.org/kshprenger/dscale-paper/src/branch/master)
 
 ## Thanks to
 

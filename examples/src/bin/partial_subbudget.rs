@@ -4,7 +4,7 @@ use examples::{SOME_POOL, ring::Ring};
 fn main() {
     macro_rules! base_runner {
         () => {
-            SimulationBuilder::default()
+            SimulationBuilder::new()
                 .add_pool::<Ring>(SOME_POOL, 100)
                 .vnic_bandwidth(BandwidthConfig::Unbounded)
                 .within_pool_latency(
@@ -23,7 +23,7 @@ fn main() {
     run_sim(base_runner!().par_sched(MatchCores).build());
 }
 
-fn run_sim(mut runner: Box<dyn SimulationRunner>) {
+fn run_sim(mut runner: impl SimulationRunner) {
     kv::set::<usize>("passes", 0);
     let chunk = Jiffies(100_000);
     let mut total_steps = 0;

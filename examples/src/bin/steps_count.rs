@@ -2,7 +2,7 @@ use dscale::{services::kv, *};
 use examples::{SOME_POOL, ring::Ring};
 
 fn main() {
-    let mut sim = SimulationBuilder::default()
+    let mut sim = SimulationBuilder::new()
         .add_pool::<Ring>(SOME_POOL, 10)
         .vnic_bandwidth(BandwidthConfig::Unbounded)
         .within_pool_latency(

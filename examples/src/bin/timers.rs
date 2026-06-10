@@ -2,7 +2,7 @@ use dscale::{services::kv, *};
 use examples::{SOME_POOL, timers::LazyPingPong};
 
 fn main() {
-    let mut sim = SimulationBuilder::default()
+    let mut sim = SimulationBuilder::new()
         .add_pool::<LazyPingPong>(SOME_POOL, 2)
         .vnic_bandwidth(BandwidthConfig::Unbounded)
         .within_pool_latency(

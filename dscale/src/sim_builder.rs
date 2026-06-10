@@ -1,3 +1,19 @@
+// DScale: deterministic distributed systems simulator
+// Copyright (C) 2026  Konstantin Shprenger
+
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
 use std::collections::{HashMap, HashSet};
 
 use std::cmp::Reverse;
@@ -23,6 +39,7 @@ use crate::{
 /// Use the builder methods to add process pools, set network topology,
 /// configure bandwidth, choose an execution mode (single-threaded or parallel),
 /// and finally call [`SimulationBuilder::build`] to obtain a runnable simulation.
+#[derive(Default)]
 pub struct SimulationBuilder {
     seed: Seed,
     time_budget: Jiffies,
@@ -39,22 +56,11 @@ pub struct SimulationBuilder {
     default_latency: Option<Distr>,
 }
 
-impl Default for SimulationBuilder {
-    fn default() -> Self {
+impl SimulationBuilder {
+    pub fn new() -> Self {
         Self {
-            seed: Seed::default(),
-            time_budget: Jiffies::default(),
-            next_pid: 0,
-            handles: Vec::new(),
-            pools: HashMap::default(),
-            latency_topology: LatencyTopology::default(),
-            configured_latency_pool_pairs: HashSet::default(),
-            bandwidth: BandwidthConfig::default(),
-            flavor: None,
             safe_parallel_window: Jiffies(usize::MAX),
-            fault_events: Vec::new(),
-            simulation_name: None,
-            default_latency: None,
+            ..Default::default()
         }
     }
 }
@@ -228,10 +234,9 @@ impl SimulationBuilder {
             builder.format(move |buf, record| {
                 use std::io::Write;
                 let level = record.level();
-                let level_style = buf.default_level_style(level);
                 writeln!(
                     buf,
-                    "[{} {level_style}{:>5}{level_style:#} {}] [{name}] {}",
+                    "[{} {:>5} {}] [{name}] {}",
                     buf.timestamp(),
                     level,
                     record.target(),

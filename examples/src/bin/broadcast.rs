@@ -2,7 +2,7 @@ use dscale::{services::kv, *};
 use examples::{SOME_POOL, broadcast::BroadcastProcess};
 
 fn main() {
-    let mut sim = SimulationBuilder::default()
+    let mut sim = SimulationBuilder::new()
         .add_pool::<BroadcastProcess>(SOME_POOL, 5)
         .vnic_bandwidth(BandwidthConfig::Unbounded)
         .within_pool_latency(
