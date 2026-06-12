@@ -19,7 +19,7 @@
 #[macro_export]
 macro_rules! dscale_log {
     ($level:ident, $($arg:tt)+) => {
-        log::$level!("[Now: {}][P{}] {}", now(), pid(), format_args!($($arg)+));
+        $crate::log::$level!("[Now: {}][P{}] {}", $crate::now(), $crate::pid(), format_args!($($arg)+));
     }
 }
 
