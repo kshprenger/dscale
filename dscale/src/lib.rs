@@ -63,9 +63,10 @@ pub use services::list_pool;
 pub use services::now;
 pub use services::pid;
 pub use services::schedule_timer_after;
+pub use services::send;
+pub use services::send_many;
 pub use services::send_random;
 pub use services::send_random_from_pool;
-pub use services::send_to;
 pub use services::unique_id;
 
 pub use network::BandwidthConfig;

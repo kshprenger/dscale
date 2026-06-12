@@ -65,16 +65,23 @@ impl ProcessAccess {
         });
     }
 
-    fn send_to(&mut self, pid: Pid, message: impl Message + 'static) {
+    fn send(&mut self, pid: Pid, message: impl Message + 'static) {
         self.scheduled_events.push(IngestableEvents::Message {
             destination: Destination::Target(pid),
             message: MessagePtr::new(message),
         });
     }
 
+    fn send_many(&mut self, pid_set: &[Pid], message: impl Message + 'static) {
+        self.scheduled_events.push(IngestableEvents::Message {
+            destination: Destination::Set(pid_set.into()),
+            message: MessagePtr::new(message),
+        });
+    }
+
     fn send_random_from_pool(&mut self, pool: &str, message: impl Message + 'static) {
         let target = self.choose_from_pool(pool);
-        self.send_to(target, message);
+        self.send(target, message);
     }
 
     fn choose_from_pool(&mut self, pool_name: &str) -> Pid {
@@ -150,26 +157,32 @@ pub fn broadcast(message: impl Message + 'static) {
 
 /// Sends a message to all processes within the named pool.
 pub fn broadcast_within_pool(pool: &'static str, message: impl Message + 'static) {
-    dscale_debug!("broadcasting within: {pool}");
+    dscale_debug!("broadcasting within {pool}");
     with_process_access(|access| access.broadcast_within_pool(pool, message));
 }
 
 /// Sends a message to the process with the given pid.
-pub fn send_to(pid: Pid, message: impl Message + 'static) {
-    dscale_debug!("sending to: P{pid}");
-    with_process_access(|access| access.send_to(pid, message));
+pub fn send(pid: Pid, message: impl Message + 'static) {
+    dscale_debug!("sending to P{pid}");
+    with_process_access(|access| access.send(pid, message));
 }
 
 /// Sends a message to a randomly chosen process from [`GLOBAL_POOL`].
 pub fn send_random(message: impl Message + 'static) {
-    dscale_debug!("sending random P from GLOBAL_POOL");
+    dscale_debug!("sending to the random P from GLOBAL_POOL");
     with_process_access(|access| access.send_random_from_pool(GLOBAL_POOL, message));
 }
 
 /// Sends a message to a randomly chosen process from the named pool.
 pub fn send_random_from_pool(pool: &'static str, message: impl Message + 'static) {
-    dscale_debug!("sending random from pool {pool}");
+    dscale_debug!("sending to the random P from pool {pool}");
     with_process_access(|access| access.send_random_from_pool(pool, message));
+}
+
+/// Sends a message to all processes from the provided set of pids.
+pub fn send_many(pid_set: &[Pid], message: impl Message + 'static) {
+    dscale_debug!("sending many P{pid_set:?}");
+    with_process_access(|access| access.send_many(pid_set, message));
 }
 
 /// Returns the pid of the currently executing process.

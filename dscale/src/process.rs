@@ -24,7 +24,7 @@ pub type Pid = usize;
 ///
 /// Each process reacts to three kinds of events: startup, incoming messages,
 /// and timer firings. Inside any handler you may call the global interaction
-/// functions ([`crate::send_to`], [`crate::broadcast`], [`crate::schedule_timer_after`], etc.).
+/// functions ([`crate::send`], [`crate::broadcast`], [`crate::schedule_timer_after`], etc.).
 pub trait Process {
     /// Called once when the simulation starts, before any messages are delivered. Provides simulation seed for process.
     fn on_start(&mut self, seed: Seed);

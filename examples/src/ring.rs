@@ -30,6 +30,6 @@ impl Process for Ring {
 impl Ring {
     fn pass_next(&self) {
         kv::modify::<usize>("passes", |p| *p += 1);
-        send_to((pid() + 1) % self.ring_size, RingMessage {});
+        send((pid() + 1) % self.ring_size, RingMessage {});
     }
 }

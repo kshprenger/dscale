@@ -194,6 +194,11 @@ impl RunnerCore {
         };
         match destination {
             Destination::Target(target) => enqueue(source, target, message, &mut self.fault),
+            Destination::Set(set) => {
+                set.into_iter().for_each(|target| {
+                    enqueue(source, target, message.clone(), &mut self.fault);
+                });
+            }
             Destination::Pool(pool) => {
                 for &target in self.topology.list_pool(pool) {
                     enqueue(source, target, message.clone(), &mut self.fault);

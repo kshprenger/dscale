@@ -28,17 +28,16 @@ fn main() {
     let mut file = File::create("heavy_broadcast.csv").unwrap();
 
     std::iter::once(0)
-        .chain((0..=10).map(|i| 2_u64.pow(i)))
+        .chain((0..=18).map(|i| 2_u64.pow(i)))
         .for_each(|i| {
-            let k_attempts = 10;
-
+            let k_attempts = 5;
+            let work_duration = Duration::from_nanos(i);
             let avg_speedup = (0..k_attempts)
                 .map(|j| {
                     let (seq_elapsed, par_elapsed): (Duration, Duration);
-
                     {
                         let mut seq = base_sim!().seed(i + j).seq_sched().build();
-                        kv::set::<Duration>(WORK_DURATION, Duration::from_micros(i));
+                        kv::set::<Duration>(WORK_DURATION, work_duration);
                         let start = Instant::now();
                         seq.run_steps(k_steps);
                         seq_elapsed = start.elapsed();
@@ -49,7 +48,7 @@ fn main() {
                             .seed(i + j)
                             .par_sched(ThreadNumber::MatchCores)
                             .build();
-                        kv::set::<Duration>(WORK_DURATION, Duration::from_micros(i));
+                        kv::set::<Duration>(WORK_DURATION, work_duration);
                         let start = Instant::now();
                         par.run_steps(k_steps);
                         par_elapsed = start.elapsed();

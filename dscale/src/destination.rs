@@ -16,8 +16,9 @@
 
 use crate::Pid;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Debug)]
 pub(crate) enum Destination {
     Pool(&'static str),
+    Set(Vec<Pid>),
     Target(Pid),
 }

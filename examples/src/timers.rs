@@ -21,7 +21,7 @@ impl Process for LazyPingPong {
         dscale_debug!("Scheduled heartbeat timer {timer_id} to fire in 1000 jiffies",);
 
         if pid() == 0 {
-            send_to(1, LazyPingPongMessage::Ping);
+            send(1, LazyPingPongMessage::Ping);
         }
     }
 
@@ -32,7 +32,6 @@ impl Process for LazyPingPong {
             LazyPingPongMessage::Ping => {
                 dscale_debug!("Received Ping from Process {from}");
                 kv::modify::<usize>("pings_received", |count| *count += 1);
-
                 let timer_id = schedule_timer_after(Jiffies(500));
                 dscale_debug!("Scheduling delayed pong response with timer {timer_id}");
             }
@@ -40,10 +39,9 @@ impl Process for LazyPingPong {
             LazyPingPongMessage::DelayedPong => {
                 dscale_debug!("Received DelayedPong from Process {from}");
                 kv::modify::<usize>("pongs_received", |count| *count += 1);
-
                 self.ping_count += 1;
                 if self.ping_count < 5 {
-                    send_to(from, LazyPingPongMessage::Ping);
+                    send(from, LazyPingPongMessage::Ping);
                 }
             }
         }
@@ -64,7 +62,7 @@ impl Process for LazyPingPong {
 
         dscale_debug!("Delayed response timer fired - sending DelayedPong");
         if pid() == 1 {
-            send_to(0, LazyPingPongMessage::DelayedPong);
+            send(0, LazyPingPongMessage::DelayedPong);
         }
     }
 }
