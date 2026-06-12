@@ -23,7 +23,7 @@ use crate::{Pid, random::Distr};
 pub(crate) type LatencyTopology = Vec<Vec<Option<Distr>>>;
 pub(crate) type PoolListing = FxHashMap<String, Vec<Pid>>;
 
-/// Name of the implicit pool that contains every process.
+/// Implicit pool that contains every process.
 pub const GLOBAL_POOL: &str = "global_pool";
 
 #[derive(Debug)]

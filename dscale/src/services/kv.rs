@@ -14,6 +14,13 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+//! Thread-safe key-value store for sharing state, metrics, or configuration
+//! between processes or back to the host.
+//!
+//! These functions cannot be called from a process's `Default` implementation
+//! (use [`crate::Process::on_start`] instead). High modify load on the same
+//! key(s) under the parallel scheduler can introduce contention.
+
 use crate::services::{Services, with_services};
 
 impl Services {

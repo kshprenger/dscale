@@ -17,8 +17,7 @@
 use std::{any::Any, fmt::Debug, sync::Arc};
 
 fn static_zst<T: Message + 'static>() -> MessagePtr {
-    let reference: &'static T = unsafe { &*std::ptr::NonNull::<T>::dangling().as_ptr() };
-    MessagePtr::Static(reference)
+    MessagePtr::Static(unsafe { &*std::ptr::NonNull::<T>::dangling().as_ptr() })
 }
 
 /// Trait for values that can be sent between simulated processes.

@@ -99,6 +99,9 @@ impl SimulationBuilder {
         self
     }
 
+    /// Sets the latency distribution used for any pool pair that has no
+    /// explicit distribution configured via [`SimulationBuilder::within_pool_latency`]
+    /// or [`SimulationBuilder::between_pool_latency`].
     pub fn default_latency(mut self, distr: Distr) -> Self {
         self.default_latency = Some(distr);
         self
@@ -222,6 +225,7 @@ impl SimulationBuilder {
         }));
     }
 
+    /// Gives the simulation instance a name, included in log output.
     pub fn name(mut self, name: &str) -> Self {
         self.simulation_name = Some(name.to_string());
         self
@@ -249,6 +253,9 @@ impl SimulationBuilder {
     }
 
     /// Finalizes configuration and builds the simulation runner.
+    ///
+    /// Panics if a pool pair has no configured latency and no
+    /// [`SimulationBuilder::default_latency`] is set.
     pub fn build(mut self) -> Box<dyn SimulationRunner> {
         Self::init_logger(self.simulation_name.clone());
 
