@@ -8,7 +8,6 @@ fn main() {
 
     let mut sim = SimulationBuilder::new()
         .add_pool::<Ring>(SOME_POOL, ring_size)
-        .vnic_bandwidth(BandwidthConfig::Unbounded)
         .within_pool_latency(
             SOME_POOL,
             Distr::Uniform {

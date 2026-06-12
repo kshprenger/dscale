@@ -23,7 +23,7 @@ use crate::ThreadNumber;
 use crate::process::ProcessFactory;
 use crate::runners::scalable::Workers;
 use crate::services::Services;
-use crate::topology::{Pool, PoolPairToLatency, PoolPtr};
+use crate::topology::{Pool, PoolPairToLatency, PoolPtr, PoolToBandwidth};
 use crate::{
     Pid, Process,
     events::{Event, FaultEvent, TimedEvent},
@@ -50,12 +50,13 @@ pub struct SimulationBuilder {
     pool_name_to_ptr: FxHashMap<String, PoolPtr>,
     pools: FxHashMap<PoolPtr, Vec<Pid>>,
     pool_pair_to_latency: PoolPairToLatency,
-    bandwidth: BandwidthConfig,
+    pool_to_bandwidth: PoolToBandwidth,
     flavor: SimulationFlavor,
     safe_parallel_window: Jiffies,
     fault_events: Vec<Reverse<TimedEvent>>,
     simulation_name: Option<String>,
     default_latency: Option<Distr>,
+    default_bandwidth: BandwidthConfig,
 }
 
 impl SimulationBuilder {
@@ -151,9 +152,21 @@ impl SimulationBuilder {
         self.pool_pair_to_latency.insert(key, distr);
     }
 
-    /// Configures per-process NIC bandwidth limits.
-    pub fn vnic_bandwidth(mut self, bandwidth: BandwidthConfig) -> Self {
-        self.bandwidth = bandwidth;
+    /// Sets the bandwidth configuration used for any pool that has no
+    /// explicit configuration set via [`SimulationBuilder::pool_bandwidth`].
+    pub fn default_bandwidth(mut self, bandwidth: BandwidthConfig) -> Self {
+        self.default_bandwidth = bandwidth;
+        self
+    }
+
+    /// Configures per-process NIC bandwidth limits for processes in the named pool.
+    pub fn pool_bandwidth(mut self, pool: &str, bandwidth: BandwidthConfig) -> Self {
+        let pool = self
+            .pool_name_to_ptr
+            .get(pool)
+            .unwrap_or_else(|| panic!("No pool found: {pool}"))
+            .clone();
+        self.pool_to_bandwidth.insert(pool, bandwidth);
         self
     }
 
@@ -256,8 +269,18 @@ impl SimulationBuilder {
             }
         }
 
-        let topology = Topology::new_arc(self.pools, self.pool_pair_to_latency);
-        let network = Network::new(self.seed, self.bandwidth, topology.clone());
+        for pool in &user_pools {
+            self.pool_to_bandwidth
+                .entry(pool.clone())
+                .or_insert(self.default_bandwidth);
+        }
+
+        let topology = Topology::new_arc(
+            self.pools,
+            self.pool_pair_to_latency,
+            self.pool_to_bandwidth,
+        );
+        let network = Network::new(self.seed, topology.clone());
         let factories: Vec<ProcessFactory> = self
             .handles
             .into_iter()

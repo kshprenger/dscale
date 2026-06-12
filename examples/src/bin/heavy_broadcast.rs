@@ -13,7 +13,6 @@ fn main() {
         () => {
             SimulationBuilder::new()
                 .add_pool::<HeavyProcess>("pool", 300)
-                .vnic_bandwidth(BandwidthConfig::Unbounded)
                 .within_pool_latency(
                     "pool",
                     Distr::Pareto {

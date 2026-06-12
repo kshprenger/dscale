@@ -6,7 +6,6 @@ fn main() {
         () => {
             SimulationBuilder::new()
                 .add_pool::<Ring>(SOME_POOL, 5)
-                .vnic_bandwidth(BandwidthConfig::Unbounded)
                 .within_pool_latency(
                     SOME_POOL,
                     Distr::Uniform {

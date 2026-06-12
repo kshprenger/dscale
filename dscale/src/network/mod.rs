@@ -46,14 +46,11 @@ pub(crate) struct Network {
 }
 
 impl Network {
-    pub(crate) fn new(
-        seed: Seed,
-        bandwidth_type: BandwidthConfig,
-        topology: Arc<Topology>,
-    ) -> Self {
+    pub(crate) fn new(seed: Seed, topology: Arc<Topology>) -> Self {
+        let proc_num = topology.list_pool(GLOBAL_POOL).len();
         Self {
             latency: Latency::new(Randomizer::new(seed), topology.clone()),
-            bandwidth: Bandwidth::new(bandwidth_type, topology.list_pool(GLOBAL_POOL).len()),
+            bandwidth: Bandwidth::new(&topology, proc_num),
         }
     }
 }
@@ -74,7 +71,10 @@ impl Network {
                 MessageState::Init => {
                     let message_size = message.virtual_size();
                     let (state, extra_latency) =
-                        match self.bandwidth.try_send(message_size, pid, invocation_time) {
+                        match self
+                            .bandwidth
+                            .try_send(message_size, source, invocation_time)
+                        {
                             None => {
                                 // If message passed send bandwidth constraint
                                 // we can schedule it in AwaitLatency state immediately.

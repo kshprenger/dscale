@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use rustc_hash::FxHashMap;
 
-use crate::{Pid, random::Distr};
+use crate::{Pid, network::BandwidthConfig, random::Distr};
 
 #[derive(PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub(crate) struct Pool {
@@ -29,6 +29,8 @@ pub(crate) struct Pool {
 pub(crate) type PoolPtr = Arc<Pool>;
 pub(crate) type PoolPairToLatency = FxHashMap<(PoolPtr, PoolPtr), Distr>;
 pub(crate) type PoolLatencyMatrix = Vec<Vec<Option<Distr>>>;
+pub(crate) type PoolToBandwidth = FxHashMap<PoolPtr, BandwidthConfig>;
+pub(crate) type PoolBandwidthTable = Vec<BandwidthConfig>;
 pub(crate) type PoolToProcs = FxHashMap<PoolPtr, Vec<Pid>>;
 pub(crate) type ProcToPool = FxHashMap<Pid, PoolPtr>;
 pub(crate) type PoolNameToPool = FxHashMap<String, PoolPtr>;
@@ -42,12 +44,14 @@ pub(crate) struct Topology {
     proc_to_pool: ProcToPool,
     pool_name_to_pool: PoolNameToPool,
     pool_latency_matrix: PoolLatencyMatrix,
+    pool_bandwidth: PoolBandwidthTable,
 }
 
 impl Topology {
     pub(crate) fn new_arc(
         pool_to_procs: PoolToProcs,
         pool_pair_to_latency: PoolPairToLatency,
+        pool_to_bandwidth: PoolToBandwidth,
     ) -> Arc<Self> {
         let proc_to_pool = pool_to_procs
             .iter()
@@ -67,11 +71,17 @@ impl Topology {
             pool_latency_matrix[to.id][from.id] = Some(distr);
         }
 
+        let mut pool_bandwidth = vec![BandwidthConfig::default(); num_pools];
+        for (pool, config) in pool_to_bandwidth {
+            pool_bandwidth[pool.id] = config;
+        }
+
         Arc::new(Self {
             pool_to_procs,
             proc_to_pool,
             pool_name_to_pool,
             pool_latency_matrix,
+            pool_bandwidth,
         })
     }
 
@@ -79,6 +89,11 @@ impl Topology {
         let from_pool = self.proc_to_pool.get(&from).expect("no pool").id;
         let to_pool = self.proc_to_pool.get(&to).expect("no pool").id;
         self.pool_latency_matrix[from_pool][to_pool].expect("no distr found")
+    }
+
+    pub(crate) fn get_bandwidth(&self, pid: Pid) -> BandwidthConfig {
+        let pool = self.proc_to_pool.get(&pid).expect("no pool").id;
+        self.pool_bandwidth[pool]
     }
 
     pub(crate) fn list_pool(&self, pool_name: &str) -> &[Pid] {

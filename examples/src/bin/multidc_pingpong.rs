@@ -8,7 +8,6 @@ fn main() {
     let mut sim = SimulationBuilder::new()
         .add_pool::<PingProcess>(PING_POOL, 3)
         .add_pool::<PongProcess>(PONG_POOL, 2)
-        .vnic_bandwidth(BandwidthConfig::Unbounded)
         .default_latency(Distr::Uniform {
             low: Jiffies(0),
             high: Jiffies(10),

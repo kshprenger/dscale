@@ -9,7 +9,6 @@ fn main() {
         SimulationBuilder::new()
             .add_pool::<Sender>(SEND_POOL, 1)
             .add_pool::<Receiver>(RECV_POOL, 1)
-            .vnic_bandwidth(BandwidthConfig::Unbounded)
             .default_latency(Distr::Uniform {
                 low: Jiffies(0),
                 high: Jiffies(10),
@@ -27,10 +26,10 @@ fn main() {
             .seed(42)
     };
 
-    let (recv_bounded, recv_unbouded): (usize, usize);
+    let (recv_bounded, recv_unbouded, recv_pool_bounded): (usize, usize, usize);
 
     {
-        let mut unbounded = base().vnic_bandwidth(BandwidthConfig::Unbounded).build();
+        let mut unbounded = base().build();
 
         kv::set::<usize>("messages_sent", 0);
         kv::set::<usize>("messages_received", 0);
@@ -42,7 +41,7 @@ fn main() {
 
     {
         let mut bounded = base()
-            .vnic_bandwidth(BandwidthConfig::Bounded {
+            .default_bandwidth(BandwidthConfig::Bounded {
                 inbound: 1,
                 outbound: 1,
             })
@@ -55,8 +54,32 @@ fn main() {
         recv_bounded = kv::get::<usize>("messages_received");
     }
 
+    {
+        // Only SEND_POOL gets a bandwidth cap; RECV_POOL stays on the
+        // (unbounded) default.
+        let mut pool_bounded = base()
+            .pool_bandwidth(
+                SEND_POOL,
+                BandwidthConfig::Bounded {
+                    inbound: 1,
+                    outbound: 1,
+                },
+            )
+            .build();
+        kv::set::<usize>("messages_sent", 0);
+        kv::set::<usize>("messages_received", 0);
+
+        pool_bounded.run_full_budget();
+
+        recv_pool_bounded = kv::get::<usize>("messages_received");
+    }
+
     assert!(
         recv_bounded < recv_unbouded,
         "Bounded: {recv_bounded} should receive fewer messages than unbounded: {recv_unbouded}",
+    );
+    assert!(
+        recv_pool_bounded < recv_unbouded,
+        "Pool-bounded: {recv_pool_bounded} should receive fewer messages than unbounded: {recv_unbouded}",
     );
 }
