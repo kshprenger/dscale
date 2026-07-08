@@ -14,15 +14,16 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use std::collections::{HashMap, HashSet};
-
 use std::cmp::Reverse;
 use std::sync::Arc;
+
+use rustc_hash::FxHashMap;
 
 use crate::ThreadNumber;
 use crate::process::ProcessFactory;
 use crate::runners::scalable::Workers;
 use crate::services::Services;
+use crate::topology::{Pool, PoolPairToLatency, PoolPtr};
 use crate::{
     Pid, Process,
     events::{Event, FaultEvent, TimedEvent},
@@ -31,7 +32,7 @@ use crate::{
     random::{Distr, Seed},
     runners::{SimulationRunner, core::RunnerCore, scalable::ScalableRunner, seq::SeqRunner},
     sim_flavor::SimulationFlavor,
-    topology::{GLOBAL_POOL, LatencyTopology, PoolListing, Topology},
+    topology::{GLOBAL_POOL, Topology},
 };
 
 /// Builder for configuring and constructing a simulation.
@@ -45,11 +46,12 @@ pub struct SimulationBuilder {
     time_budget: Jiffies,
     next_pid: usize,
     handles: Vec<Option<ProcessFactory>>,
-    pools: HashMap<String, Vec<Pid>>,
-    latency_topology: LatencyTopology,
-    configured_latency_pool_pairs: HashSet<(String, String)>,
+    next_pool_id: usize,
+    pool_name_to_ptr: FxHashMap<String, PoolPtr>,
+    pools: FxHashMap<PoolPtr, Vec<Pid>>,
+    pool_pair_to_latency: PoolPairToLatency,
     bandwidth: BandwidthConfig,
-    flavor: Option<SimulationFlavor>,
+    flavor: SimulationFlavor,
     safe_parallel_window: Jiffies,
     fault_events: Vec<Reverse<TimedEvent>>,
     simulation_name: Option<String>,
@@ -73,18 +75,30 @@ impl SimulationBuilder {
         name: &str,
         size: usize,
     ) -> SimulationBuilder {
+        let pool = self.pool(name);
+        let global = self.pool(GLOBAL_POOL);
         (0..size).for_each(|_| {
             let id = self.next_pid;
             self.next_pid += 1;
             self.handles.push(Some(Box::new(|| Box::new(P::default()))));
-            self.pools.entry(name.to_string()).or_default().push(id);
-            self.pools
-                .entry(GLOBAL_POOL.to_string())
-                .or_default()
-                .push(id);
+            self.pools.entry(pool.clone()).or_default().push(id);
+            self.pools.entry(global.clone()).or_default().push(id);
         });
 
         self
+    }
+
+    fn pool(&mut self, name: &str) -> PoolPtr {
+        if let Some(pool) = self.pool_name_to_ptr.get(name) {
+            return pool.clone();
+        }
+        let pool = Arc::new(Pool {
+            id: self.next_pool_id,
+            name: name.to_string(),
+        });
+        self.next_pool_id += 1;
+        self.pool_name_to_ptr.insert(name.to_string(), pool.clone());
+        pool
     }
 
     /// Sets the random seed for deterministic execution.
@@ -120,60 +134,21 @@ impl SimulationBuilder {
     }
 
     fn apply_latency(&mut self, from: &str, to: &str, distr: Distr) {
-        let from_vec: Vec<Pid> = self
-            .pools
+        let from = self
+            .pool_name_to_ptr
             .get(from)
             .unwrap_or_else(|| panic!("No pool found: {from}"))
             .clone();
-
-        let to_vec: Vec<Pid> = self
-            .pools
+        let to = self
+            .pool_name_to_ptr
             .get(to)
             .unwrap_or_else(|| panic!("No pool found: {to}"))
             .clone();
 
-        let cartesian_product = from_vec
-            .iter()
-            .flat_map(|x| to_vec.iter().map(move |y| (*x, *y)));
-
-        let cartesian_product_backwards = from_vec
-            .iter()
-            .flat_map(|x| to_vec.iter().map(move |y| (*y, *x)));
-
-        // Ensure matrix is large enough
-        let max_pid = from_vec
-            .iter()
-            .chain(to_vec.iter())
-            .copied()
-            .max()
-            .unwrap_or(0)
-            + 1;
-        if self.latency_topology.len() < max_pid {
-            self.latency_topology
-                .resize_with(max_pid, || vec![None; max_pid]);
-        }
-        for row in &mut self.latency_topology {
-            if row.len() < max_pid {
-                row.resize(max_pid, None);
-            }
-        }
-
-        cartesian_product.for_each(|(from, to)| {
-            self.latency_topology[from][to] = Some(distr.clone());
-        });
-
-        cartesian_product_backwards.for_each(|(from, to)| {
-            self.latency_topology[from][to] = Some(distr.clone());
-        });
-
         self.safe_parallel_window = std::cmp::min(self.safe_parallel_window, distr.safe_window());
 
-        let key = if from <= to {
-            (from.to_string(), to.to_string())
-        } else {
-            (to.to_string(), from.to_string())
-        };
-        self.configured_latency_pool_pairs.insert(key);
+        let key = if from <= to { (from, to) } else { (to, from) };
+        self.pool_pair_to_latency.insert(key, distr);
     }
 
     /// Configures per-process NIC bandwidth limits.
@@ -184,21 +159,13 @@ impl SimulationBuilder {
 
     /// Selects single-threaded execution mode (default).
     pub fn seq_sched(mut self) -> Self {
-        assert!(
-            self.flavor.is_none(),
-            "Execution mode already set; cannot call both seq_sched() and par_sched()"
-        );
-        self.flavor = Some(SimulationFlavor::Seq);
+        self.flavor = SimulationFlavor::Seq;
         self
     }
 
     /// Selects parallel execution mode using the given number of worker threads.
     pub fn par_sched(mut self, threads: ThreadNumber) -> Self {
-        assert!(
-            self.flavor.is_none(),
-            "Execution mode already set; cannot call both seq_sched() and par_sched()"
-        );
-        self.flavor = Some(SimulationFlavor::Par(threads));
+        self.flavor = SimulationFlavor::Par(threads);
         self
     }
 
@@ -259,20 +226,10 @@ impl SimulationBuilder {
     pub fn build(mut self) -> Box<dyn SimulationRunner> {
         Self::init_logger(self.simulation_name.clone());
 
-        let mut pool_listing = PoolListing::default();
-
-        // Ensure latency_topology matrix is sized for all processes
-        let n = self.next_pid;
-        self.latency_topology.resize_with(n, || vec![None; n]);
-        for row in &mut self.latency_topology {
-            row.resize(n, None);
-        }
-
-        // Validate that every pair of non-global pools has latency configured.
-        let mut user_pools: Vec<String> = self
-            .pools
-            .keys()
-            .filter(|k| k.as_str() != GLOBAL_POOL)
+        let mut user_pools: Vec<PoolPtr> = self
+            .pool_name_to_ptr
+            .values()
+            .filter(|pool| pool.name != GLOBAL_POOL)
             .cloned()
             .collect();
 
@@ -284,25 +241,22 @@ impl SimulationBuilder {
                 let b = &user_pools[j];
 
                 if !self
-                    .configured_latency_pool_pairs
-                    .contains(&(a.clone(), b.clone()))
+                    .pool_pair_to_latency
+                    .contains_key(&(a.clone(), b.clone()))
                 {
                     if let Some(default_latency_distr) = self.default_latency {
-                        self.apply_latency(a, b, default_latency_distr);
+                        self.apply_latency(&a.name, &b.name, default_latency_distr);
                     } else {
                         panic!(
-                            "No latency configured for pool pair ({a}, {b}). Either configure it explicitly or set up a default latency distribution."
+                            "No latency configured for pool pair ({}, {}). Either configure it explicitly or set up a default latency distribution.",
+                            a.name, b.name
                         )
                     }
                 }
             }
         }
 
-        for (name, ids) in self.pools {
-            pool_listing.insert(name, ids);
-        }
-
-        let topology = Topology::new_arc(pool_listing.clone(), self.latency_topology);
+        let topology = Topology::new_arc(self.pools, self.pool_pair_to_latency);
         let network = Network::new(self.seed, self.bandwidth, topology.clone());
         let factories: Vec<ProcessFactory> = self
             .handles
@@ -323,7 +277,7 @@ impl SimulationBuilder {
 
         runner_core.seed_events(self.fault_events);
 
-        match self.flavor.unwrap_or_default() {
+        match self.flavor {
             SimulationFlavor::Seq => {
                 let runner = SeqRunner::new(runner_core, factories, self.seed);
                 Box::new(runner)

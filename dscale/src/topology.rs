@@ -20,34 +20,69 @@ use rustc_hash::FxHashMap;
 
 use crate::{Pid, random::Distr};
 
-pub(crate) type LatencyTopology = Vec<Vec<Option<Distr>>>;
-pub(crate) type PoolListing = FxHashMap<String, Vec<Pid>>;
+#[derive(PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub(crate) struct Pool {
+    pub(crate) id: usize,
+    pub(crate) name: String,
+}
+
+pub(crate) type PoolPtr = Arc<Pool>;
+pub(crate) type PoolPairToLatency = FxHashMap<(PoolPtr, PoolPtr), Distr>;
+pub(crate) type PoolLatencyMatrix = Vec<Vec<Option<Distr>>>;
+pub(crate) type PoolToProcs = FxHashMap<PoolPtr, Vec<Pid>>;
+pub(crate) type ProcToPool = FxHashMap<Pid, PoolPtr>;
+pub(crate) type PoolNameToPool = FxHashMap<String, PoolPtr>;
 
 /// Implicit pool that contains every process.
 pub const GLOBAL_POOL: &str = "global_pool";
 
 #[derive(Debug)]
 pub(crate) struct Topology {
-    pool_listing: PoolListing,
-    latency_topology: LatencyTopology,
+    pool_to_procs: PoolToProcs,
+    proc_to_pool: ProcToPool,
+    pool_name_to_pool: PoolNameToPool,
+    pool_latency_matrix: PoolLatencyMatrix,
 }
 
 impl Topology {
     pub(crate) fn new_arc(
-        pool_listing: PoolListing,
-        latency_topology: LatencyTopology,
+        pool_to_procs: PoolToProcs,
+        pool_pair_to_latency: PoolPairToLatency,
     ) -> Arc<Self> {
+        let proc_to_pool = pool_to_procs
+            .iter()
+            .filter(|(pool, _)| pool.name != GLOBAL_POOL)
+            .flat_map(|(pool, procs)| procs.iter().map(move |&proc| (proc, pool.clone())))
+            .collect::<ProcToPool>();
+
+        let pool_name_to_pool = pool_to_procs
+            .keys()
+            .map(|pool| (pool.name.clone(), pool.clone()))
+            .collect::<PoolNameToPool>();
+
+        let num_pools = pool_to_procs.len();
+        let mut pool_latency_matrix = vec![vec![None; num_pools]; num_pools];
+        for ((from, to), distr) in pool_pair_to_latency {
+            pool_latency_matrix[from.id][to.id] = Some(distr);
+            pool_latency_matrix[to.id][from.id] = Some(distr);
+        }
+
         Arc::new(Self {
-            pool_listing,
-            latency_topology,
+            pool_to_procs,
+            proc_to_pool,
+            pool_name_to_pool,
+            pool_latency_matrix,
         })
     }
 
     pub(crate) fn get_distribution(&self, from: Pid, to: Pid) -> Distr {
-        self.latency_topology[from][to].expect("no distr found")
+        let from_pool = self.proc_to_pool.get(&from).expect("no pool").id;
+        let to_pool = self.proc_to_pool.get(&to).expect("no pool").id;
+        self.pool_latency_matrix[from_pool][to_pool].expect("no distr found")
     }
 
     pub(crate) fn list_pool(&self, pool_name: &str) -> &[Pid] {
-        self.pool_listing.get(pool_name).expect("invalid pool name")
+        let pool = self.pool_name_to_pool.get(pool_name).expect("no pool");
+        self.pool_to_procs.get(pool).expect("invalid pool name")
     }
 }
