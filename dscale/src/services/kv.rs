@@ -17,9 +17,11 @@
 //! Thread-safe key-value store for sharing state, metrics, or configuration
 //! between processes or back to the host.
 //!
-//! These functions cannot be called from a process's `Default` implementation
-//! (use [`crate::Process::on_start`] instead). High modify load on the same
-//! key(s) under the parallel scheduler can introduce contention.
+//! These functions may be called from a process's `Default` implementation:
+//! [`crate::SimulationBuilder::add_pool`] defers `P::default()` until the
+//! simulation is built, so the store is already set up by the time it runs.
+//! High modify load on the same key(s) under the parallel scheduler can
+//! introduce contention.
 
 use crate::services::{Services, with_services};
 

@@ -20,7 +20,7 @@ use std::cmp::Reverse;
 use std::sync::Arc;
 
 use crate::ThreadNumber;
-use crate::process::ProcessPtr;
+use crate::process::ProcessFactory;
 use crate::runners::scalable::Workers;
 use crate::services::Services;
 use crate::{
@@ -44,7 +44,7 @@ pub struct SimulationBuilder {
     seed: Seed,
     time_budget: Jiffies,
     next_pid: usize,
-    handles: Vec<Option<ProcessPtr>>,
+    handles: Vec<Option<ProcessFactory>>,
     pools: HashMap<String, Vec<Pid>>,
     latency_topology: LatencyTopology,
     configured_latency_pool_pairs: HashSet<(String, String)>,
@@ -76,7 +76,7 @@ impl SimulationBuilder {
         (0..size).for_each(|_| {
             let id = self.next_pid;
             self.next_pid += 1;
-            self.handles.push(Some(Box::new(P::default())));
+            self.handles.push(Some(Box::new(|| Box::new(P::default()))));
             self.pools.entry(name.to_string()).or_default().push(id);
             self.pools
                 .entry(GLOBAL_POOL.to_string())
@@ -304,10 +304,10 @@ impl SimulationBuilder {
 
         let topology = Topology::new_arc(pool_listing.clone(), self.latency_topology);
         let network = Network::new(self.seed, self.bandwidth, topology.clone());
-        let procs: Vec<ProcessPtr> = self
+        let factories: Vec<ProcessFactory> = self
             .handles
             .into_iter()
-            .map(|opt| opt.expect("uninitialized process slot") as ProcessPtr)
+            .map(|opt| opt.expect("uninitialized process slot"))
             .collect();
 
         let services = Arc::new(Services::new(topology.clone()));
@@ -317,7 +317,7 @@ impl SimulationBuilder {
             self.seed,
             network,
             self.time_budget,
-            procs.len(),
+            factories.len(),
             topology.clone(),
         );
 
@@ -325,11 +325,11 @@ impl SimulationBuilder {
 
         match self.flavor.unwrap_or_default() {
             SimulationFlavor::Seq => {
-                let runner = SeqRunner::new(runner_core, procs, self.seed);
+                let runner = SeqRunner::new(runner_core, factories, self.seed);
                 Box::new(runner)
             }
             SimulationFlavor::Par(threads) => {
-                let workers = Workers::new(services, procs, threads, self.seed);
+                let workers = Workers::new(services, factories, threads, self.seed);
                 Box::new(ScalableRunner::new(
                     runner_core,
                     workers,

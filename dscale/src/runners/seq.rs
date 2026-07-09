@@ -19,7 +19,7 @@ use std::{cmp::Reverse, hint};
 use crate::{
     Jiffies, Pid, Process,
     events::{Event, PidEvent, TimedEvent},
-    process::ProcessPtr,
+    process::{ProcessFactory, ProcessPtr},
     random::Seed,
     runners::{CompleteStatus, SimulationRunner, core::RunnerCore},
     services::process_access::{self, setup_process_access},
@@ -28,16 +28,25 @@ use crate::{
 pub(crate) struct SeqRunner {
     core: RunnerCore,
     procs: Vec<ProcessPtr>,
+    factories: Vec<ProcessFactory>,
 }
 
 impl SeqRunner {
-    pub(crate) fn new(core: RunnerCore, procs: Vec<ProcessPtr>, seed: Seed) -> Self {
+    pub(crate) fn new(core: RunnerCore, factories: Vec<ProcessFactory>, seed: Seed) -> Self {
         setup_process_access(seed, None);
-        Self { core, procs }
+        Self {
+            core,
+            procs: Vec::new(),
+            factories,
+        }
     }
 
     fn ensure_started(&mut self) {
         if self.core.mark_started() {
+            self.procs = std::mem::take(&mut self.factories)
+                .into_iter()
+                .map(|new| new())
+                .collect();
             for pid in 0..self.procs.len() {
                 self.core.event_queue.push(Reverse(TimedEvent {
                     invocation_time: Jiffies(0),

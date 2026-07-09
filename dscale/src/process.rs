@@ -51,3 +51,4 @@ impl<T: Process + ?Sized> Process for Box<T> {
 }
 
 pub(crate) type ProcessPtr = Box<dyn Process + Send>;
+pub(crate) type ProcessFactory = Box<dyn FnOnce() -> ProcessPtr + Send>;

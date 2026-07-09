@@ -17,7 +17,7 @@
 use crate::{
     Pid, Process,
     events::PidEvent,
-    process::ProcessPtr,
+    process::{ProcessFactory, ProcessPtr},
     random::Seed,
     runners::scalable::{
         task::{TaskId, TaskResult},
@@ -57,34 +57,38 @@ pub(crate) struct Workers {
 impl Workers {
     pub(crate) fn new(
         services: Arc<Services>,
-        procs: Vec<ProcessPtr>,
+        factories: Vec<ProcessFactory>,
         threads: ThreadNumber,
         seed: Seed,
     ) -> Self {
-        let num_procs = procs.len();
+        let num_procs = factories.len();
         let k_threads: usize = threads.into();
         log::warn!("Using {k_threads} threads for simulation");
 
         let (result_tx, result_rx) =
             mpsc::sync_channel::<TaskResult>((4 * num_procs).next_power_of_two());
 
-        let mut per_thread: Vec<Vec<(usize, ProcessPtr)>> =
+        let mut per_thread: Vec<Vec<(usize, ProcessFactory)>> =
             (0..k_threads).map(|_| Vec::new()).collect();
 
-        for (global_id, proc) in procs.into_iter().enumerate() {
-            per_thread[global_id % k_threads].push((global_id, proc));
+        for (global_id, factory) in factories.into_iter().enumerate() {
+            per_thread[global_id % k_threads].push((global_id, factory));
         }
 
         let thread_handles = per_thread
             .into_iter()
-            .map(|owned_procs| {
+            .map(|owned_factories| {
                 let (work_tx, work_rx) =
-                    mpsc::sync_channel::<WorkItem>((4 * owned_procs.len()).next_power_of_two());
+                    mpsc::sync_channel::<WorkItem>((4 * owned_factories.len()).next_power_of_two());
                 let result_tx = result_tx.clone();
                 let services_clone = services.clone();
                 let join = thread::spawn(move || {
                     setup_services(services_clone.clone());
                     setup_process_access(seed, Some(result_tx));
+                    let owned_procs: Vec<(usize, ProcessPtr)> = owned_factories
+                        .into_iter()
+                        .map(|(id, factory)| (id, factory()))
+                        .collect();
                     Self::do_work(work_rx, owned_procs)
                 });
                 ThreadHandle { join, tx: work_tx }
