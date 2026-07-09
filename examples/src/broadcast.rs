@@ -11,7 +11,7 @@ impl Message for BroadcastMessage {}
 pub struct BroadcastProcess {}
 
 impl Process for BroadcastProcess {
-    fn on_start(&mut self, _seed: Seed) {
+    fn on_start(&mut self) {
         if pid() == 0 {
             schedule_timer_after(Jiffies(100));
         }

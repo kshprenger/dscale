@@ -17,7 +17,7 @@ impl Message for DataMessage {
 pub struct Sender {}
 
 impl Process for Sender {
-    fn on_start(&mut self, _seed: Seed) {
+    fn on_start(&mut self) {
         schedule_timer_after(Jiffies(1));
     }
 
@@ -35,7 +35,7 @@ impl Process for Sender {
 pub struct Receiver {}
 
 impl Process for Receiver {
-    fn on_start(&mut self, _seed: Seed) {}
+    fn on_start(&mut self) {}
 
     fn on_message(&mut self, _from: Pid, message: MessagePtr) {
         assert!(message.is::<DataMessage>());

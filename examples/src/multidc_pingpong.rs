@@ -14,7 +14,7 @@ impl Message for Pong {}
 pub struct PingProcess {}
 
 impl Process for PingProcess {
-    fn on_start(&mut self, _seed: Seed) {
+    fn on_start(&mut self) {
         send_random_from_pool(PONG_POOL, Ping);
         kv::modify::<usize>("pings", |p| *p += 1);
     }
@@ -32,7 +32,7 @@ impl Process for PingProcess {
 pub struct PongProcess {}
 
 impl Process for PongProcess {
-    fn on_start(&mut self, _seed: Seed) {}
+    fn on_start(&mut self) {}
 
     fn on_message(&mut self, _from: Pid, message: MessagePtr) {
         assert!(message.is::<Ping>());

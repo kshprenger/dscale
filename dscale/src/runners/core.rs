@@ -99,7 +99,7 @@ impl RunnerCore {
         pid_event: PidEvent,
     ) -> Option<PidEvent> {
         match pid_event {
-            PidEvent::Start { .. } => {
+            PidEvent::Start => {
                 hint::cold_path();
                 return Some(pid_event);
             }

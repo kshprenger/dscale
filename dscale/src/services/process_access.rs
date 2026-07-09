@@ -127,6 +127,10 @@ pub(crate) fn prepare(pid: Pid, now: Jiffies) {
     });
 }
 
+pub(crate) fn prepare_pid(pid: Pid) {
+    with_process_access(|access| access.pid = pid);
+}
+
 pub(crate) fn prepare_task(task_id: TaskId, pid: Pid) {
     with_process_access(|access| {
         access.current_task = task_id;

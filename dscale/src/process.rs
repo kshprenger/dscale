@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use crate::{MessagePtr, random::Seed, timer::TimerId};
+use crate::{MessagePtr, timer::TimerId};
 
 /// Unique identifier for a process within the simulation. Pids are assigned
 /// sequentially starting from 0 in the order pools are added.
@@ -26,8 +26,9 @@ pub type Pid = usize;
 /// and timer firings. Inside any handler you may call the global interaction
 /// functions ([`crate::send`], [`crate::broadcast`], [`crate::schedule_timer_after`], etc.).
 pub trait Process {
-    /// Called once when the simulation starts, before any messages are delivered. Provides simulation seed for process.
-    fn on_start(&mut self, seed: Seed);
+    /// Called once when the simulation starts, before any messages are delivered.
+    /// The process's own seed is available via [`crate::services::kv::seed`].
+    fn on_start(&mut self);
 
     /// Called when a message arrives from another process.
     fn on_message(&mut self, from: Pid, message: MessagePtr);
@@ -37,8 +38,8 @@ pub trait Process {
 }
 
 impl<T: Process + ?Sized> Process for Box<T> {
-    fn on_start(&mut self, seed: Seed) {
-        (**self).on_start(seed)
+    fn on_start(&mut self) {
+        (**self).on_start()
     }
 
     fn on_message(&mut self, from: Pid, message: MessagePtr) {

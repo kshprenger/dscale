@@ -20,7 +20,7 @@ pub(crate) use ingest::IngestableEvents;
 
 use std::{cmp::Reverse, collections::BinaryHeap};
 
-use crate::{Jiffies, MessagePtr, Pid, TimerId, random::Seed};
+use crate::{Jiffies, MessagePtr, Pid, TimerId};
 
 #[derive(Debug)]
 pub(crate) enum MessageState {
@@ -46,9 +46,7 @@ pub(crate) enum FaultEvent {
 
 #[derive(Debug)]
 pub(crate) enum PidEvent {
-    Start {
-        base_seed: Seed,
-    },
+    Start,
     Message {
         source: Pid,
         message: MessagePtr,

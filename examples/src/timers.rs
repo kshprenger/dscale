@@ -15,7 +15,7 @@ pub struct LazyPingPong {
 }
 
 impl Process for LazyPingPong {
-    fn on_start(&mut self, _seed: Seed) {
+    fn on_start(&mut self) {
         let timer_id = schedule_timer_after(Jiffies(1000));
         self.heartbeat_timer = timer_id;
         dscale_debug!("Scheduled heartbeat timer {timer_id} to fire in 1000 jiffies",);

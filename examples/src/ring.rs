@@ -13,7 +13,7 @@ pub struct Ring {
 }
 
 impl Process for Ring {
-    fn on_start(&mut self, _seed: Seed) {
+    fn on_start(&mut self) {
         self.ring_size = list_pool(SOME_POOL).len();
         if pid() == 0 {
             self.pass_next();

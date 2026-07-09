@@ -22,7 +22,7 @@ impl HeavyProcess {
 }
 
 impl Process for HeavyProcess {
-    fn on_start(&mut self, _seed: Seed) {
+    fn on_start(&mut self) {
         self.work_duration = kv::get::<Duration>(WORK_DURATION);
         schedule_timer_after(Jiffies(100));
     }

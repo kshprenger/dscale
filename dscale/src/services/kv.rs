@@ -23,7 +23,11 @@
 //! High modify load on the same key(s) under the parallel scheduler can
 //! introduce contention.
 
-use crate::services::{Services, with_services};
+use crate::{
+    Pid, pid,
+    random::Seed,
+    services::{Services, with_services},
+};
 
 impl Services {
     fn kv_set<T: 'static + Send + Sync>(&self, key: &str, value: T) {
@@ -58,4 +62,18 @@ pub fn get<T: 'static + Clone + Send + Sync>(key: &str) -> T {
 /// Panics if the key is missing or the type does not match.
 pub fn modify<T: 'static + Send + Sync>(key: &str, f: impl FnOnce(&mut T)) {
     with_services(|services| services.kv_modify(key, f))
+}
+
+fn seed_key(pid: Pid) -> String {
+    format!("__dscale_seed_{pid}")
+}
+
+pub(crate) fn set_seed(pid: Pid, seed: Seed) {
+    set(&seed_key(pid), seed);
+}
+
+/// Returns the currently executing process's own seed, derived from the
+/// simulation's base seed to avoid identical RNG streams across processes.
+pub fn seed() -> Seed {
+    get(&seed_key(pid()))
 }

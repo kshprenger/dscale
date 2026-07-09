@@ -24,7 +24,7 @@ use crate::{
         thread_number::ThreadNumber,
     },
     services::{
-        self, Services,
+        self, Services, kv,
         process_access::{self, setup_process_access},
         setup_services,
     },
@@ -87,7 +87,11 @@ impl Workers {
                     setup_process_access(seed, Some(result_tx));
                     let owned_procs: Vec<(usize, ProcessPtr)> = owned_factories
                         .into_iter()
-                        .map(|(id, factory)| (id, factory()))
+                        .map(|(pid, factory)| {
+                            process_access::prepare_pid(pid);
+                            kv::set_seed(pid, seed + pid as u64); // Change seed a little bit and prevent resonance
+                            (pid, factory())
+                        })
                         .collect();
                     Self::do_work(work_rx, owned_procs)
                 });
@@ -112,7 +116,7 @@ impl Workers {
             let (pid, ref mut proc) = procs[pidx];
             process_access::prepare_task(task_id, pid);
             match event {
-                PidEvent::Start { base_seed } => proc.on_start(base_seed + pid as u64), // Change seed a little bit and prevent resonance
+                PidEvent::Start => proc.on_start(),
                 PidEvent::Message {
                     source, message, ..
                 } => proc.on_message(source, message),

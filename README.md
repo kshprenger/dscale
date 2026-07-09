@@ -43,7 +43,7 @@ use dscale::*;
 struct MyProcess;
 
 impl Process for MyProcess {
-    fn on_start(&mut self, _seed: Seed) {
+    fn on_start(&mut self) {
         schedule_timer_after(Jiffies(100));
     }
 

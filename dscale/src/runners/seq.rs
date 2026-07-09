@@ -22,7 +22,10 @@ use crate::{
     process::{ProcessFactory, ProcessPtr},
     random::Seed,
     runners::{CompleteStatus, SimulationRunner, core::RunnerCore},
-    services::process_access::{self, setup_process_access},
+    services::{
+        kv,
+        process_access::{self, setup_process_access},
+    },
 };
 
 pub(crate) struct SeqRunner {
@@ -43,18 +46,22 @@ impl SeqRunner {
 
     fn ensure_started(&mut self) {
         if self.core.mark_started() {
+            let base_seed = self.core.seed;
             self.procs = std::mem::take(&mut self.factories)
                 .into_iter()
-                .map(|new| new())
+                .enumerate()
+                .map(|(pid, new)| {
+                    process_access::prepare_pid(pid);
+                    kv::set_seed(pid, base_seed + pid as u64); // Change seed a little bit and prevent resonance
+                    new()
+                })
                 .collect();
             for pid in 0..self.procs.len() {
                 self.core.event_queue.push(Reverse(TimedEvent {
                     invocation_time: Jiffies(0),
                     event: Event::Pid {
                         pid,
-                        event: PidEvent::Start {
-                            base_seed: self.core.seed,
-                        },
+                        event: PidEvent::Start,
                     },
                 }));
             }
@@ -111,9 +118,9 @@ impl SeqRunner {
         let now = self.core.clock.now();
         process_access::prepare(pid, now);
         match event {
-            PidEvent::Start { base_seed } => {
+            PidEvent::Start => {
                 hint::cold_path();
-                self.procs[pid].on_start(base_seed + pid as u64); // Change seed a little bit and prevent resonance
+                self.procs[pid].on_start();
             }
             PidEvent::Message {
                 source, message, ..
