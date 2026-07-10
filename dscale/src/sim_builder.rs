@@ -271,7 +271,6 @@ impl SimulationBuilder {
             self.seed,
             network,
             self.time_budget,
-            factories.len(),
             topology.clone(),
         );
 

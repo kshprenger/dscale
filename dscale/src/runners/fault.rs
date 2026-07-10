@@ -14,51 +14,44 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+use rustc_hash::FxHashSet;
+
 use crate::Pid;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum LinkState {
-    Broken,
-    Alive,
+fn canonical(pid1: Pid, pid2: Pid) -> (Pid, Pid) {
+    if pid1 <= pid2 { (pid1, pid2) } else { (pid2, pid1) }
 }
 
+#[derive(Default)]
 pub(crate) struct FaultState {
-    link_matrix: Vec<Vec<LinkState>>,
+    broken_pairs: FxHashSet<(Pid, Pid)>,
+    isolated: FxHashSet<Pid>,
 }
 
 impl FaultState {
-    pub(crate) fn new(size: usize) -> Self {
-        Self {
-            link_matrix: vec![vec![LinkState::Alive; size]; size],
-        }
+    pub(crate) fn new() -> Self {
+        Self::default()
     }
 
     pub(crate) fn break_link(&mut self, pid1: Pid, pid2: Pid) {
-        self.sym_change_state(pid1, pid2, LinkState::Broken);
+        self.broken_pairs.insert(canonical(pid1, pid2));
     }
 
     pub(crate) fn isolate(&mut self, pid: Pid) {
-        for other in 0..self.link_matrix.len() {
-            self.break_link(pid, other);
-        }
+        self.isolated.insert(pid);
     }
 
     pub(crate) fn restore(&mut self, pid: Pid) {
-        for other in 0..self.link_matrix.len() {
-            self.restore_link(pid, other);
-        }
+        self.isolated.remove(&pid);
     }
 
     pub(crate) fn restore_link(&mut self, pid1: Pid, pid2: Pid) {
-        self.sym_change_state(pid1, pid2, LinkState::Alive);
+        self.broken_pairs.remove(&canonical(pid1, pid2));
     }
 
     pub(crate) fn is_link_broken(&self, pid1: Pid, pid2: Pid) -> bool {
-        self.link_matrix[pid1][pid2] == LinkState::Broken
-    }
-
-    fn sym_change_state(&mut self, pid1: Pid, pid2: Pid, state: LinkState) {
-        self.link_matrix[pid1][pid2] = state;
-        self.link_matrix[pid2][pid1] = state;
+        self.isolated.contains(&pid1)
+            || self.isolated.contains(&pid2)
+            || self.broken_pairs.contains(&canonical(pid1, pid2))
     }
 }

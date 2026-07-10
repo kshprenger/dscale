@@ -58,7 +58,6 @@ impl RunnerCore {
         seed: Seed,
         network: Network,
         time_budget: Jiffies,
-        size: usize,
         topology: Arc<Topology>,
     ) -> Self {
         setup_services(services);
@@ -69,7 +68,7 @@ impl RunnerCore {
             event_queue: EventQueue::new(),
             time_budget,
             started: false,
-            fault: FaultState::new(size),
+            fault: FaultState::new(),
             topology,
             max_steps: None,
             deadline: Jiffies(0),
