@@ -13,6 +13,7 @@ fn main() {
                 high: Jiffies(1),
             },
         )
+        .par_sched(ThreadNumber::MatchCores)
         .seed(42)
         .build();
 
