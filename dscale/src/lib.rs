@@ -34,6 +34,9 @@ mod events;
 pub mod helpers;
 mod jiffy;
 mod message;
+/// Distribute a simulation series across an MPI cluster. Requires the `mpi` feature.
+#[cfg(feature = "mpi")]
+pub mod mpi;
 mod network;
 mod process;
 mod random;

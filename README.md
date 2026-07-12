@@ -119,6 +119,48 @@ codegen-units = 1     # Reduces parallelism in code generation for better optimi
 panic = "abort"       # Removes stack unwinding code, slightly smaller and faster binary
 ```
 
+#### Distributing a Simulation Series over MPI
+
+Enable the optional `mpi` feature:
+
+```toml
+dscale = { version = "0.8", features = ["mpi"] }
+```
+
+To sweep parameters across an MPI cluster, hand `mpi::distribute` your argument
+packs and a closure that builds and runs one simulation per pack. Launch the
+binary with `mpirun` — each rank runs its own slice of the packs.
+
+```rust
+use dscale::*;
+
+fn main() {
+    let pool_sizes = [3usize, 5, 7, 9];
+
+    let results = mpi::distribute(pool_sizes, |size| {
+        let mut sim = SimulationBuilder::new()
+            .add_pool::<MyProcess>("Nodes", size)
+            .within_pool_latency("Nodes", Distr::Uniform { low: Jiffies(0), high: Jiffies(10) })
+            .time_budget(Jiffies(1_000_000))
+            .build();
+        sim.run_full_budget().steps()
+    });
+
+    // `results` holds THIS rank's outcomes — persist them per rank.
+    for steps in results {
+        println!("rank {}/{}: {steps} steps", mpi::rank(), mpi::size());
+    }
+}
+```
+
+```sh
+mpirun -n 16 --hostfile hosts ./target/release/my_sweep
+```
+
+No MPI library linkage is needed — only the launcher, which sets the rank/size
+environment variables DScale reads (OpenMPI, MPICH/Hydra, and Slurm are
+supported). Without a launcher the program runs the full series in one process.
+
 #### Fault Injection
 
 DScale supports injecting network faults into simulations. Faults are scheduled as events — you specify when a fault starts and when it ends.
