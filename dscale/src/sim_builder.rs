@@ -40,7 +40,6 @@ use crate::{
 /// Use the builder methods to add process pools, set network topology,
 /// configure bandwidth, choose an execution mode (single-threaded or parallel),
 /// and finally call [`SimulationBuilder::build`] to obtain a runnable simulation.
-#[derive(Default)]
 pub struct SimulationBuilder {
     seed: Seed,
     time_budget: Jiffies,
@@ -62,8 +61,21 @@ pub struct SimulationBuilder {
 impl SimulationBuilder {
     pub fn new() -> Self {
         Self {
+            seed: Seed::default(),
+            time_budget: Jiffies::default(),
+            next_pid: 0,
+            handles: Vec::new(),
+            next_pool_id: 0,
+            pool_name_to_ptr: FxHashMap::default(),
+            pools: FxHashMap::default(),
+            pool_pair_to_latency: PoolPairToLatency::default(),
+            pool_to_bandwidth: PoolToBandwidth::default(),
+            flavor: SimulationFlavor::default(),
             safe_parallel_window: Jiffies(usize::MAX),
-            ..Default::default()
+            fault_events: Vec::new(),
+            simulation_name: None,
+            default_latency: None,
+            default_bandwidth: BandwidthConfig::default(),
         }
     }
 }
