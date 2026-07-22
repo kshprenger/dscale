@@ -37,7 +37,7 @@ use std::{
     thread::{self, JoinHandle},
 };
 
-pub(crate) struct WorkItem {
+struct WorkItem {
     pub task_id: TaskId,
     pub pidx: usize,
     pub event: PidEvent,
@@ -48,9 +48,17 @@ struct ThreadHandle {
     tx: SyncSender<WorkItem>,
 }
 
+struct WorkerSetup {
+    services: Arc<Services>,
+    per_thread: Vec<Vec<(usize, ProcessFactory)>>,
+    result_tx: SyncSender<TaskResult>,
+    seed: Seed,
+}
+
 pub(crate) struct Workers {
     threads: Vec<ThreadHandle>,
     rx: Receiver<TaskResult>,
+    setup: Option<WorkerSetup>,
     num_procs: usize,
 }
 
@@ -63,7 +71,6 @@ impl Workers {
     ) -> Self {
         let num_procs = factories.len();
         let k_threads: usize = threads.into();
-        log::warn!("Using {k_threads} threads for simulation");
 
         let (result_tx, result_rx) =
             mpsc::sync_channel::<TaskResult>((4 * num_procs).next_power_of_two());
@@ -75,15 +82,40 @@ impl Workers {
             per_thread[global_id % k_threads].push((global_id, factory));
         }
 
-        let thread_handles = per_thread
+        Self {
+            threads: Vec::new(),
+            rx: result_rx,
+            setup: Some(WorkerSetup {
+                services,
+                per_thread,
+                result_tx,
+                seed,
+            }),
+            num_procs,
+        }
+    }
+
+    pub(crate) fn start(&mut self) {
+        let WorkerSetup {
+            services,
+            per_thread,
+            result_tx,
+            seed,
+        } = self.setup.take().expect("workers already started");
+        let k_threads = per_thread.len();
+        log::warn!("Using {k_threads} threads for simulation");
+        let (ready_tx, ready_rx) = mpsc::sync_channel::<()>(k_threads);
+
+        self.threads = per_thread
             .into_iter()
             .map(|owned_factories| {
                 let (work_tx, work_rx) =
                     mpsc::sync_channel::<WorkItem>((4 * owned_factories.len()).next_power_of_two());
                 let result_tx = result_tx.clone();
+                let ready_tx = ready_tx.clone();
                 let services_clone = services.clone();
                 let join = thread::spawn(move || {
-                    setup_services(services_clone.clone());
+                    setup_services(services_clone);
                     setup_process_access(seed, Some(result_tx));
                     let owned_procs: Vec<(usize, ProcessPtr)> = owned_factories
                         .into_iter()
@@ -93,16 +125,20 @@ impl Workers {
                             (pid, factory())
                         })
                         .collect();
+                    ready_tx
+                        .send(())
+                        .expect("coordinator disconnected during worker initialization");
+                    drop(ready_tx);
                     Self::do_work(work_rx, owned_procs)
                 });
                 ThreadHandle { join, tx: work_tx }
             })
             .collect();
-
-        Self {
-            threads: thread_handles,
-            rx: result_rx,
-            num_procs,
+        drop(ready_tx);
+        for _ in &self.threads {
+            ready_rx
+                .recv()
+                .expect("worker thread exited during initialization");
         }
     }
 
@@ -170,5 +206,89 @@ impl Drop for Workers {
         for h in handles {
             h.join().expect("worker thread panicked");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{
+        Distr, Jiffies, MessagePtr, Pid, Process, Seed, SimulationBuilder, SimulationRunner,
+        ThreadNumber, TimerId, pid, services::kv,
+    };
+
+    const CONFIG: &str = "parallel_default_config";
+    const INITIALIZED: &str = "parallel_default_initialized";
+    const OBSERVED: &str = "parallel_default_observed";
+    const PROCESS_COUNT: usize = 4;
+    const BASE_SEED: Seed = 41;
+
+    struct ReadsKvFromDefault {
+        config: usize,
+        seed: Seed,
+    }
+
+    impl Default for ReadsKvFromDefault {
+        fn default() -> Self {
+            kv::modify::<usize>(INITIALIZED, |initialized| *initialized += 1);
+            Self {
+                config: kv::get(CONFIG),
+                seed: kv::seed(),
+            }
+        }
+    }
+
+    impl Process for ReadsKvFromDefault {
+        fn on_start(&mut self) {
+            assert_eq!(kv::get::<usize>(INITIALIZED), PROCESS_COUNT);
+            kv::modify::<Vec<(Pid, usize, Seed)>>(OBSERVED, |observed| {
+                observed.push((pid(), self.config, self.seed));
+            });
+        }
+
+        fn on_message(&mut self, _from: Pid, _message: MessagePtr) {}
+
+        fn on_timer(&mut self, _id: TimerId) {}
+    }
+
+    fn build_parallel_simulation() -> Box<dyn SimulationRunner> {
+        SimulationBuilder::new()
+            .add_pool::<ReadsKvFromDefault>("pool", PROCESS_COUNT)
+            .within_pool_latency(
+                "pool",
+                Distr::Uniform {
+                    low: Jiffies(1),
+                    high: Jiffies(1),
+                },
+            )
+            .time_budget(Jiffies(1))
+            .seed(BASE_SEED)
+            .par_sched(ThreadNumber::Specific(2))
+            .build()
+    }
+
+    #[test]
+    fn parallel_default_reads_kv_initialized_after_build() {
+        let mut simulation = build_parallel_simulation();
+
+        kv::set(CONFIG, 17_usize);
+        kv::set(INITIALIZED, 0_usize);
+        kv::set(OBSERVED, Vec::<(Pid, usize, Seed)>::new());
+
+        simulation.run_full_budget();
+        simulation.run_full_budget();
+
+        let mut observed = kv::get::<Vec<(Pid, usize, Seed)>>(OBSERVED);
+        observed.sort_unstable();
+        assert_eq!(
+            observed,
+            (0..PROCESS_COUNT)
+                .map(|pid| (pid, 17, BASE_SEED + pid as Seed))
+                .collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn unstarted_parallel_simulation_drops_without_constructing_processes() {
+        drop(build_parallel_simulation());
     }
 }

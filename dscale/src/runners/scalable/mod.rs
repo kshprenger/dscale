@@ -65,6 +65,7 @@ impl ScalableRunner {
 
     fn ensure_started(&mut self) {
         if self.core.mark_started() {
+            self.workers.start();
             for pid in 0..self.workers.num_procs() {
                 let task_id = (Jiffies(0), unique_id());
                 self.schedule(task_id, pid, PidEvent::Start);
