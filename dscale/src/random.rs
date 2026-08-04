@@ -15,7 +15,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 use rand::{RngExt, SeedableRng, distr::Uniform, rngs::SmallRng, seq::IndexedRandom};
-use rand_distr::{Bernoulli, Normal, Pareto};
+use rand_distr::{Bernoulli, Normal};
 
 use crate::Jiffies;
 
@@ -37,8 +37,8 @@ pub enum Distr {
         low: Jiffies,
         high: Jiffies,
     },
-    /// Pareto distribution with minimal value - `scale`.
-    Pareto { scale: Jiffies, shape: f64 },
+    /// Constant distribution: always returns the same value.
+    Constant { value: Jiffies },
 }
 
 impl Distr {
@@ -47,7 +47,7 @@ impl Distr {
             Self::Uniform { low, .. } => low,
             Self::Bernoulli { .. } => Jiffies(1),
             Self::Normal { low, .. } => low,
-            Self::Pareto { scale, .. } => scale,
+            Self::Constant { value } => value,
         }
     }
 }
@@ -100,11 +100,7 @@ impl Randomizer {
                     }
                 }
             }
-            Distr::Pareto { scale, shape } => {
-                let distr = Pareto::new(scale.0 as f64, shape)
-                    .expect("invalid parameters for pareto distribution");
-                self.rnd.sample(distr) as usize
-            }
+            Distr::Constant { value } => value.0 as usize,
         }
     }
 

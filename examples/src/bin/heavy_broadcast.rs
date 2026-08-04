@@ -15,9 +15,8 @@ fn main() {
                 .add_pool::<HeavyProcess>("pool", 300)
                 .within_pool_latency(
                     "pool",
-                    Distr::Pareto {
-                        scale: Jiffies(100),
-                        shape: 2.0,
+                    Distr::Constant {
+                        value: Jiffies(100),
                     },
                 )
                 .time_budget(Jiffies(usize::MAX))
