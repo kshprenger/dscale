@@ -200,7 +200,7 @@ You can find usage examples [here](https://codeberg.org/kshprenger/dscale/src/br
 
 ## Paper
 
-You can find paper describing algorithms behind dscale [here](https://codeberg.org/kshprenger/dscale-paper/src/branch/master)
+You can find paper describing algorithms behind dscale [here](https://dl.acm.org/doi/10.1145/3820355.3820386)
 
 ## Thanks to
 
