@@ -68,6 +68,7 @@ pub use services::pid;
 pub use services::schedule_timer_after;
 pub use services::send;
 pub use services::send_many;
+pub use services::send_other;
 pub use services::send_random;
 pub use services::send_random_from_pool;
 pub use services::unique_id;

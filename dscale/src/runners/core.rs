@@ -23,7 +23,7 @@ use std::{
 use log::{debug, trace};
 
 use crate::{
-    CompleteStatus, Jiffies, Pid,
+    CompleteStatus, GLOBAL_POOL, Jiffies, Pid,
     destination::Destination,
     events::{Event, EventQueue, FaultEvent, IngestableEvents, MessageState, PidEvent, TimedEvent},
     message::MessagePtr,
@@ -198,10 +198,19 @@ impl RunnerCore {
                     enqueue(source, target, message.clone(), &mut self.fault);
                 });
             }
+            Destination::Other => {
+                self.topology
+                    .list_pool(GLOBAL_POOL)
+                    .iter()
+                    .filter(|pid| **pid != source)
+                    .for_each(|target| {
+                        enqueue(source, *target, message.clone(), &mut self.fault);
+                    });
+            }
             Destination::Pool(pool) => {
-                for &target in self.topology.list_pool(pool) {
-                    enqueue(source, target, message.clone(), &mut self.fault);
-                }
+                self.topology.list_pool(pool).iter().for_each(|target| {
+                    enqueue(source, *target, message.clone(), &mut self.fault);
+                });
             }
         }
     }

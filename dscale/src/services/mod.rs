@@ -34,6 +34,7 @@ pub use process_access::pid;
 pub use process_access::schedule_timer_after;
 pub use process_access::send;
 pub use process_access::send_many;
+pub use process_access::send_other;
 pub use process_access::send_random;
 pub use process_access::send_random_from_pool;
 

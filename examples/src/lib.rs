@@ -13,3 +13,4 @@ pub const SEND_POOL: &str = "senders";
 pub const RECV_POOL: &str = "receivers";
 pub const SOME_POOL: &str = "some_pool";
 pub const WORK_DURATION: &str = "work_duration";
+pub const KEY_MESSAGES_RECEIVED: &str = "messages_received";

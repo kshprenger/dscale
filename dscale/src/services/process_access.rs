@@ -79,6 +79,13 @@ impl ProcessAccess {
         });
     }
 
+    fn send_other(&mut self, message: impl Message + 'static) {
+        self.scheduled_events.push(IngestableEvents::Message {
+            destination: Destination::Other,
+            message: MessagePtr::new(message),
+        });
+    }
+
     fn send_random_from_pool(&mut self, pool: &str, message: impl Message + 'static) {
         let target = self.choose_from_pool(pool);
         self.send(target, message);
@@ -187,6 +194,12 @@ pub fn send_random_from_pool(pool: &'static str, message: impl Message + 'static
 pub fn send_many(pid_set: &[Pid], message: impl Message + 'static) {
     dscale_debug!("sending many P{pid_set:?}");
     with_process_access(|access| access.send_many(pid_set, message));
+}
+
+/// Sends a message to all processes (excluding the current process).
+pub fn send_other(message: impl Message + 'static) {
+    dscale_debug!("sending to other");
+    with_process_access(|access| access.send_other(message));
 }
 
 /// Returns the pid of the currently executing process.
