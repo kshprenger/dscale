@@ -67,7 +67,7 @@ impl ProcessAccess {
 
     fn send(&mut self, pid: Pid, message: impl Message + 'static) {
         self.scheduled_events.push(CompactEvent::Message {
-            destination: Destination::Target(pid),
+            destination: Destination::Single(pid),
             message: MessagePtr::new(message),
         });
     }

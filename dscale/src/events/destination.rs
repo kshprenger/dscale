@@ -21,5 +21,5 @@ pub(crate) enum Destination {
     Pool(&'static str),
     Other,
     Set(Vec<Pid>),
-    Target(Pid),
+    Single(Pid),
 }
