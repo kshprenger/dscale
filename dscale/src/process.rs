@@ -37,19 +37,5 @@ pub trait Process {
     fn on_timer(&mut self, id: TimerId);
 }
 
-impl<T: Process + ?Sized> Process for Box<T> {
-    fn on_start(&mut self) {
-        (**self).on_start()
-    }
-
-    fn on_message(&mut self, from: Pid, message: MessagePtr) {
-        (**self).on_message(from, message)
-    }
-
-    fn on_timer(&mut self, id: TimerId) {
-        (**self).on_timer(id)
-    }
-}
-
 pub(crate) type ProcessPtr = Box<dyn Process + Send>;
 pub(crate) type ProcessFactory = Box<dyn FnOnce() -> ProcessPtr + Send>;

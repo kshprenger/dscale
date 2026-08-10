@@ -17,7 +17,7 @@
 use std::{cmp::Reverse, hint};
 
 use crate::{
-    Jiffies, Pid, Process,
+    Jiffies, Pid,
     events::{Event, PidEvent, TimedEvent},
     process::{ProcessFactory, ProcessPtr},
     random::Seed,
