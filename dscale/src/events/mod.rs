@@ -26,8 +26,8 @@ use crate::{Jiffies, MessagePtr, Pid, TimerId};
 #[derive(Debug)]
 pub(crate) enum MessageState {
     Init,
-    AwaitLatency,
     AwaitSendBandwidth,
+    AwaitLatency,
     AwaitRecvBandwidth,
 }
 
