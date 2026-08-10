@@ -24,13 +24,15 @@ use log::{debug, trace};
 
 use crate::{
     CompleteStatus, GLOBAL_POOL, Jiffies, Pid,
-    destination::Destination,
-    events::{Event, EventQueue, FaultEvent, IngestableEvents, MessageState, PidEvent, TimedEvent},
+    events::{
+        CompactEvent, Destination, Event, EventQueue, FaultEvent, MessageState, PidEvent,
+        TimedEvent,
+    },
     message::MessagePtr,
     network::{Network, NetworkPoll},
     random::Seed,
     runners::fault::FaultState,
-    services::{self, Services, process_access::IngestableEventBatch, setup_services},
+    services::{self, Services, process_access::CompactEventBatch, setup_services},
     topology::Topology,
 };
 
@@ -144,14 +146,14 @@ impl RunnerCore {
         }
     }
 
-    pub fn resolve_events(&mut self, now: Jiffies, source: Pid, events: IngestableEventBatch) {
+    pub fn resolve_events(&mut self, now: Jiffies, source: Pid, events: CompactEventBatch) {
         for event in events {
             match event {
-                IngestableEvents::Message {
+                CompactEvent::Message {
                     destination,
                     message,
                 } => self.resolve_network_event(now, source, destination, message),
-                IngestableEvents::Timer { id, fire_after } => {
+                CompactEvent::Timer { id, fire_after } => {
                     self.resolve_timer_event(now, source, id, fire_after)
                 }
             }

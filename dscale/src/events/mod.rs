@@ -14,9 +14,10 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-pub(crate) mod ingest;
-
-pub(crate) use ingest::IngestableEvents;
+pub(crate) mod compact;
+pub(crate) mod destination;
+pub(crate) use compact::CompactEvent;
+pub(crate) use destination::Destination;
 
 use std::{cmp::Reverse, collections::BinaryHeap};
 

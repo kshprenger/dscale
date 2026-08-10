@@ -14,11 +14,11 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use crate::{Jiffies, MessagePtr, TimerId, destination::Destination};
+use crate::{Jiffies, MessagePtr, TimerId, events::destination::Destination};
 
 // Produced by processes
 #[derive(Debug)]
-pub(crate) enum IngestableEvents {
+pub(crate) enum CompactEvent {
     Message {
         destination: Destination,
         message: MessagePtr,

@@ -28,7 +28,6 @@
 //! 4. Call `run_X()` on the result of [`SimulationBuilder::build`].
 
 mod alloc;
-mod destination;
 mod events;
 /// Helper utilities for simulation processes.
 pub mod helpers;

@@ -20,8 +20,8 @@ use std::sync::mpsc::SyncSender;
 
 use smallvec::SmallVec;
 
-use crate::destination::Destination;
-use crate::events::IngestableEvents;
+use crate::events::CompactEvent;
+use crate::events::destination::Destination;
 use crate::random::{Randomizer, Seed};
 use crate::runners::scalable::task::{TaskId, TaskResult};
 use crate::{MessagePtr, unique_id};
@@ -30,7 +30,7 @@ use crate::{Message, Pid, dscale_debug, jiffy::Jiffies, timer::TimerId, topology
 
 const PREDICTION_SCHEDULED_PER_STEP: usize = 2;
 
-pub(crate) type IngestableEventBatch = SmallVec<[IngestableEvents; PREDICTION_SCHEDULED_PER_STEP]>;
+pub(crate) type CompactEventBatch = SmallVec<[CompactEvent; PREDICTION_SCHEDULED_PER_STEP]>;
 
 thread_local! {
     pub(crate) static PROCESS_ACCESS: RefCell<ProcessAccess> = RefCell::new(ProcessAccess::default());
@@ -53,34 +53,34 @@ pub(crate) struct ProcessAccess {
     current_task: TaskId,
     now: Jiffies,
     random: Randomizer,
-    scheduled_events: IngestableEventBatch,
+    scheduled_events: CompactEventBatch,
     coordinator: Option<SyncSender<TaskResult>>,
 }
 
 impl ProcessAccess {
     fn broadcast_within_pool(&mut self, pool_name: &'static str, message: impl Message + 'static) {
-        self.scheduled_events.push(IngestableEvents::Message {
+        self.scheduled_events.push(CompactEvent::Message {
             destination: Destination::Pool(pool_name),
             message: MessagePtr::new(message),
         });
     }
 
     fn send(&mut self, pid: Pid, message: impl Message + 'static) {
-        self.scheduled_events.push(IngestableEvents::Message {
+        self.scheduled_events.push(CompactEvent::Message {
             destination: Destination::Target(pid),
             message: MessagePtr::new(message),
         });
     }
 
     fn send_many(&mut self, pid_set: &[Pid], message: impl Message + 'static) {
-        self.scheduled_events.push(IngestableEvents::Message {
+        self.scheduled_events.push(CompactEvent::Message {
             destination: Destination::Set(pid_set.into()),
             message: MessagePtr::new(message),
         });
     }
 
     fn send_other(&mut self, message: impl Message + 'static) {
-        self.scheduled_events.push(IngestableEvents::Message {
+        self.scheduled_events.push(CompactEvent::Message {
             destination: Destination::Other,
             message: MessagePtr::new(message),
         });
@@ -98,7 +98,7 @@ impl ProcessAccess {
 
     fn schedule_timer_after(&mut self, after: Jiffies) -> TimerId {
         let timer_id = unique_id();
-        self.scheduled_events.push(IngestableEvents::Timer {
+        self.scheduled_events.push(CompactEvent::Timer {
             id: timer_id,
             fire_after: after,
         });
@@ -118,7 +118,7 @@ impl ProcessAccess {
             .expect("coordinator disconnected");
     }
 
-    fn take_events(&mut self) -> IngestableEventBatch {
+    fn take_events(&mut self) -> CompactEventBatch {
         mem::take(&mut self.scheduled_events)
     }
 
@@ -150,7 +150,7 @@ pub(crate) fn notify_coordinator() {
     with_process_access(|access| access.notify_coordinator());
 }
 
-pub(crate) fn take_events() -> IngestableEventBatch {
+pub(crate) fn take_events() -> CompactEventBatch {
     with_process_access(|access| access.take_events())
 }
 

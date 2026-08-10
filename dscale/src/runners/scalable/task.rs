@@ -18,7 +18,7 @@ use std::cmp::Reverse;
 
 use crate::{
     Jiffies, runners::scalable::lazy_heap::LazyRemoveBinHeap,
-    services::process_access::IngestableEventBatch,
+    services::process_access::CompactEventBatch,
 };
 
 pub(crate) type TaskId = (Jiffies, usize);
@@ -31,5 +31,5 @@ pub(crate) struct TaskResult {
     pub(crate) id: TaskId,
     pub(crate) pid: usize,
     pub(crate) invocation_time: Jiffies,
-    pub(crate) events: IngestableEventBatch,
+    pub(crate) events: CompactEventBatch,
 }
