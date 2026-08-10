@@ -32,7 +32,7 @@ fn main() {
             .add_pool::<BroadcastProcess>(SOME_POOL, p.pool_size)
             .within_pool_latency(
                 SOME_POOL,
-                Distr::Uniform {
+                LatencyDistribution::Uniform {
                     low: Jiffies(0),
                     high: Jiffies(p.max_latency),
                 },

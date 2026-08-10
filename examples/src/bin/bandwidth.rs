@@ -9,14 +9,14 @@ fn main() {
         SimulationBuilder::new()
             .add_pool::<Sender>(SEND_POOL, 1)
             .add_pool::<Receiver>(RECV_POOL, 1)
-            .default_latency(Distr::Uniform {
+            .default_latency(LatencyDistribution::Uniform {
                 low: Jiffies(0),
                 high: Jiffies(10),
             })
             .between_pool_latency(
                 SEND_POOL,
                 RECV_POOL,
-                Distr::Uniform {
+                LatencyDistribution::Uniform {
                     low: Jiffies(10),
                     high: Jiffies(10),
                 },

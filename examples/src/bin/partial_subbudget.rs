@@ -8,7 +8,7 @@ fn main() {
                 .add_pool::<Ring>(SOME_POOL, 100)
                 .within_pool_latency(
                     SOME_POOL,
-                    Distr::Uniform {
+                    LatencyDistribution::Uniform {
                         low: Jiffies(1),
                         high: Jiffies(10),
                     },

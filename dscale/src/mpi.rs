@@ -29,7 +29,7 @@
 //!     let mut sim = SimulationBuilder::new()
 //!         // ... build a simulation parameterized by `size` ...
 //! #       .add_pool::<MyProc>("Nodes", size)
-//! #       .within_pool_latency("Nodes", Distr::Uniform { low: Jiffies(0), high: Jiffies(1) })
+//! #       .within_pool_latency("Nodes", LatencyDistribution::Uniform { low: Jiffies(0), high: Jiffies(1) })
 //!         .time_budget(Jiffies(1_000_000))
 //!         .build();
 //!     sim.run_full_budget().steps()

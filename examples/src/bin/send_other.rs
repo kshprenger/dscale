@@ -27,7 +27,7 @@ fn main() {
     let pool_size = 100;
     let mut sim = SimulationBuilder::new()
         .add_pool::<Proc>(SOME_POOL, pool_size)
-        .default_latency(Distr::Uniform {
+        .default_latency(LatencyDistribution::Uniform {
             low: Jiffies(100),
             high: Jiffies(100),
         })

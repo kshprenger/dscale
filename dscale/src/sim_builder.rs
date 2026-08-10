@@ -19,17 +19,17 @@ use std::sync::Arc;
 
 use rustc_hash::FxHashMap;
 
-use crate::ThreadNumber;
 use crate::process::ProcessFactory;
 use crate::runners::scalable::Workers;
 use crate::services::Services;
 use crate::topology::{Pool, PoolPairToLatency, PoolPtr, PoolToBandwidth};
+use crate::{LatencyDistribution, ThreadNumber};
 use crate::{
     Pid, Process,
     events::{Event, FaultEvent, TimedEvent},
     jiffy::Jiffies,
     network::{BandwidthConfig, Network},
-    random::{Distr, Seed},
+    random::Seed,
     runners::{SimulationRunner, core::RunnerCore, scalable::ScalableRunner, seq::SeqRunner},
     sim_flavor::SimulationFlavor,
     topology::{GLOBAL_POOL, Topology},
@@ -54,7 +54,7 @@ pub struct SimulationBuilder {
     safe_parallel_window: Jiffies,
     fault_events: Vec<Reverse<TimedEvent>>,
     simulation_name: Option<String>,
-    default_latency: Option<Distr>,
+    default_latency: Option<LatencyDistribution>,
     default_bandwidth: BandwidthConfig,
 }
 
@@ -129,24 +129,29 @@ impl SimulationBuilder {
     /// Sets the latency distribution used for any pool pair that has no
     /// explicit distribution configured via [`SimulationBuilder::within_pool_latency`]
     /// or [`SimulationBuilder::between_pool_latency`].
-    pub fn default_latency(mut self, distr: Distr) -> Self {
+    pub fn default_latency(mut self, distr: LatencyDistribution) -> Self {
         self.default_latency = Some(distr);
         self
     }
 
     /// Configures latency between processes within the same named pool.
-    pub fn within_pool_latency(mut self, pool: &str, distr: Distr) -> Self {
+    pub fn within_pool_latency(mut self, pool: &str, distr: LatencyDistribution) -> Self {
         self.apply_latency(pool, pool, distr);
         self
     }
 
     /// Configures latency between processes in two different pools (symmetric).
-    pub fn between_pool_latency(mut self, from: &str, to: &str, distr: Distr) -> Self {
+    pub fn between_pool_latency(
+        mut self,
+        from: &str,
+        to: &str,
+        distr: LatencyDistribution,
+    ) -> Self {
         self.apply_latency(from, to, distr);
         self
     }
 
-    fn apply_latency(&mut self, from: &str, to: &str, distr: Distr) {
+    fn apply_latency(&mut self, from: &str, to: &str, distr: LatencyDistribution) {
         let from = self
             .pool_name_to_ptr
             .get(from)
@@ -158,7 +163,7 @@ impl SimulationBuilder {
             .unwrap_or_else(|| panic!("No pool found: {to}"))
             .clone();
 
-        self.safe_parallel_window = std::cmp::min(self.safe_parallel_window, distr.safe_window());
+        self.safe_parallel_window = std::cmp::min(self.safe_parallel_window, distr.safe());
 
         let key = if from <= to { (from, to) } else { (to, from) };
         self.pool_pair_to_latency.insert(key, distr);

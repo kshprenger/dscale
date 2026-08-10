@@ -70,8 +70,8 @@ fn main() {
     let mut runner = SimulationBuilder::new()
         .add_pool::<MyClient>("Client", 1)
         .add_pool::<MyServer>("Server", 3)
-        .default_latency(Distr::Uniform{low: Jiffies(1), high: Jiffies(5)})
-        .between_pool_latency("Client", "Server", Distr::Normal {
+        .default_latency(LatencyDistribution::Uniform{low: Jiffies(1), high: Jiffies(5)})
+        .between_pool_latency("Client", "Server", LatencyDistribution::Normal {
             mean: Jiffies(10),
             std_dev: Jiffies(2),
             low: Jiffies(5),
@@ -94,7 +94,7 @@ For large simulations, enable parallel execution to distribute process steps acr
 ```rust
 let mut runner = SimulationBuilder::new()
     .add_pool::<MyProcess>("Nodes", 1000)
-    .within_pool_latency("Nodes", Distr::Uniform{low: Jiffies(1), high: Jiffies(10)})
+    .within_pool_latency("Nodes", LatencyDistribution::Uniform{low: Jiffies(1), high: Jiffies(10)})
     .time_budget(Jiffies(1_000_000))
     .par_sched(ThreadNumber::Specific(8)) // use 8 worker threads
     .build();
@@ -140,7 +140,7 @@ fn main() {
     let results = mpi::distribute(pool_sizes, |size| {
         let mut sim = SimulationBuilder::new()
             .add_pool::<MyProcess>("Nodes", size)
-            .within_pool_latency("Nodes", Distr::Uniform { low: Jiffies(0), high: Jiffies(10) })
+            .within_pool_latency("Nodes", LatencyDistribution::Uniform { low: Jiffies(0), high: Jiffies(10) })
             .time_budget(Jiffies(1_000_000))
             .build();
         sim.run_full_budget().steps()
@@ -168,7 +168,7 @@ DScale supports injecting network faults into simulations. Faults are scheduled 
 ```rust
 let mut runner = SimulationBuilder::new()
     .add_pool::<MyProcess>("Nodes", 5)
-    .within_pool_latency("Nodes", Distr::Uniform{low: Jiffies(1), high: Jiffies(5)})
+    .within_pool_latency("Nodes", LatencyDistribution::Uniform{low: Jiffies(1), high: Jiffies(5)})
     .time_budget(Jiffies(1_000_000))
     // Break the link between pid 0 and pid 1 from time 100 to 500
     .break_link(Jiffies(100), Jiffies(500), 0, 1)

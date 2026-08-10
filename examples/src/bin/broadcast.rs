@@ -6,7 +6,7 @@ fn main() {
         .add_pool::<BroadcastProcess>(SOME_POOL, 5)
         .within_pool_latency(
             SOME_POOL,
-            Distr::Uniform {
+            LatencyDistribution::Uniform {
                 low: Jiffies(0),
                 high: Jiffies(10),
             },

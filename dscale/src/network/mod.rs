@@ -21,6 +21,7 @@ use std::hint;
 use std::sync::Arc;
 
 pub use bandwidth::BandwidthConfig;
+pub use latency::LatencyDistribution;
 
 use crate::GLOBAL_POOL;
 use crate::Jiffies;

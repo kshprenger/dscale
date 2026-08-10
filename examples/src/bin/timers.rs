@@ -6,7 +6,7 @@ fn main() {
         .add_pool::<LazyPingPong>(SOME_POOL, 2)
         .within_pool_latency(
             SOME_POOL,
-            Distr::Uniform {
+            LatencyDistribution::Uniform {
                 low: Jiffies(10),
                 high: Jiffies(50),
             },

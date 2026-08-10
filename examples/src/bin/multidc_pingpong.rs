@@ -8,14 +8,14 @@ fn main() {
     let mut sim = SimulationBuilder::new()
         .add_pool::<PingProcess>(PING_POOL, 3)
         .add_pool::<PongProcess>(PONG_POOL, 2)
-        .default_latency(Distr::Uniform {
+        .default_latency(LatencyDistribution::Uniform {
             low: Jiffies(0),
             high: Jiffies(10),
         })
         .between_pool_latency(
             PING_POOL,
             PONG_POOL,
-            Distr::Uniform {
+            LatencyDistribution::Uniform {
                 low: Jiffies(10),
                 high: Jiffies(20),
             },

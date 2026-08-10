@@ -212,8 +212,8 @@ impl Drop for Workers {
 #[cfg(test)]
 mod tests {
     use crate::{
-        Distr, Jiffies, MessagePtr, Pid, Process, Seed, SimulationBuilder, SimulationRunner,
-        ThreadNumber, TimerId, pid, services::kv,
+        Jiffies, LatencyDistribution, MessagePtr, Pid, Process, Seed, SimulationBuilder,
+        SimulationRunner, ThreadNumber, TimerId, pid, services::kv,
     };
 
     const CONFIG: &str = "parallel_default_config";
@@ -255,7 +255,7 @@ mod tests {
             .add_pool::<ReadsKvFromDefault>("pool", PROCESS_COUNT)
             .within_pool_latency(
                 "pool",
-                Distr::Uniform {
+                LatencyDistribution::Uniform {
                     low: Jiffies(1),
                     high: Jiffies(1),
                 },

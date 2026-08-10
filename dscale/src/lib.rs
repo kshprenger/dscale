@@ -73,10 +73,10 @@ pub use services::send_random_from_pool;
 pub use services::unique_id;
 
 pub use network::BandwidthConfig;
+pub use network::LatencyDistribution;
 
 pub use topology::GLOBAL_POOL;
 
-pub use random::Distr;
 pub use random::Seed;
 
 pub use jiffy::Jiffies;

@@ -15,7 +15,7 @@ fn main() {
                 .add_pool::<HeavyProcess>("pool", 300)
                 .within_pool_latency(
                     "pool",
-                    Distr::Constant {
+                    LatencyDistribution::Constant {
                         value: Jiffies(100),
                     },
                 )

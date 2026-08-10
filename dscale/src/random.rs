@@ -14,43 +14,13 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use rand::{RngExt, SeedableRng, distr::Uniform, rngs::SmallRng, seq::IndexedRandom};
-use rand_distr::{Bernoulli, Normal};
+use rand::{RngExt, SeedableRng, rngs::SmallRng, seq::IndexedRandom};
+use rand_distr::Distribution;
 
 use crate::Jiffies;
 
 /// Represents seed type for deterministic random number generators.
 pub type Seed = u64;
-
-/// Probability Distributions used to sample network latencies.
-#[derive(Copy, Clone, Debug)]
-pub enum Distr {
-    /// Uniform distribution over `[low, high]`.
-    Uniform { low: Jiffies, high: Jiffies },
-    /// Bernoulli trial: with probability `p` the latency is the given value, otherwise 0.
-    Bernoulli { p: f64, value: Jiffies },
-    /// Truncated normal distribution clamped to `[low, high]`.
-    /// See <https://en.wikipedia.org/wiki/Truncated_normal_distribution>.
-    Normal {
-        mean: Jiffies,
-        std_dev: Jiffies,
-        low: Jiffies,
-        high: Jiffies,
-    },
-    /// Constant distribution: always returns the same value.
-    Constant { value: Jiffies },
-}
-
-impl Distr {
-    pub(super) fn safe_window(&self) -> Jiffies {
-        match self.clone() {
-            Self::Uniform { low, .. } => low,
-            Self::Bernoulli { .. } => Jiffies(1),
-            Self::Normal { low, .. } => low,
-            Self::Constant { value } => value,
-        }
-    }
-}
 
 #[derive(Debug)]
 pub(crate) struct Randomizer {
@@ -72,36 +42,8 @@ impl Randomizer {
         }
     }
 
-    pub(crate) fn random_usize(&mut self, d: Distr) -> usize {
-        match d {
-            Distr::Uniform { low, high } => {
-                let distr = Uniform::new_inclusive(low.0, high.0)
-                    .expect("invalid bounds for uniform distribution");
-                self.rnd.sample(distr)
-            }
-            Distr::Bernoulli { p, value } => {
-                let distr =
-                    Bernoulli::new(p).expect("invalid probability for bernoulli distribution");
-                if self.rnd.sample(distr) { value.0 } else { 0 }
-            }
-            Distr::Normal {
-                mean: Jiffies(mean),
-                std_dev: Jiffies(std_dev),
-                low: Jiffies(low),
-                high: Jiffies(high),
-            } => {
-                let distr = Normal::new(mean as f64, std_dev as f64)
-                    .expect("invalid parameters for normal distribution");
-                loop {
-                    let sample: f64 = self.rnd.sample(distr);
-                    let rounded = sample.round() as isize;
-                    if rounded >= low as isize && rounded <= high as isize {
-                        return rounded as usize;
-                    }
-                }
-            }
-            Distr::Constant { value } => value.0 as usize,
-        }
+    pub(crate) fn random_jiffies(&mut self, d: impl Distribution<Jiffies>) -> Jiffies {
+        self.rnd.sample(d)
     }
 
     pub(crate) fn choose_from_slice<'a, T: Copy>(&mut self, from: &[T]) -> T {

@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use rustc_hash::FxHashMap;
 
-use crate::{Pid, network::BandwidthConfig, random::Distr};
+use crate::{LatencyDistribution, Pid, network::BandwidthConfig};
 
 #[derive(PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub(crate) struct Pool {
@@ -27,8 +27,8 @@ pub(crate) struct Pool {
 }
 
 pub(crate) type PoolPtr = Arc<Pool>;
-pub(crate) type PoolPairToLatency = FxHashMap<(PoolPtr, PoolPtr), Distr>;
-pub(crate) type PoolLatencyMatrix = Vec<Vec<Option<Distr>>>;
+pub(crate) type PoolPairToLatency = FxHashMap<(PoolPtr, PoolPtr), LatencyDistribution>;
+pub(crate) type PoolLatencyMatrix = Vec<Vec<Option<LatencyDistribution>>>;
 pub(crate) type PoolToBandwidth = FxHashMap<PoolPtr, BandwidthConfig>;
 pub(crate) type PoolBandwidthTable = Vec<BandwidthConfig>;
 pub(crate) type PoolToProcs = FxHashMap<PoolPtr, Vec<Pid>>;
@@ -85,7 +85,7 @@ impl Topology {
         })
     }
 
-    pub(crate) fn get_distribution(&self, from: Pid, to: Pid) -> Distr {
+    pub(crate) fn get_distribution(&self, from: Pid, to: Pid) -> LatencyDistribution {
         let from_pool = self.proc_to_pool.get(&from).expect("no pool").id;
         let to_pool = self.proc_to_pool.get(&to).expect("no pool").id;
         self.pool_latency_matrix[from_pool][to_pool].expect("no distr found")
