@@ -182,7 +182,7 @@ impl SimulationBuilder {
         let pool = self
             .pool_name_to_ptr
             .get(pool)
-            .unwrap_or_else(|| panic!("No pool found: {pool}"))
+            .expect("no pool found to apply bandwidth config")
             .clone();
         self.pool_to_bandwidth.insert(pool, bandwidth);
         self
@@ -279,7 +279,7 @@ impl SimulationBuilder {
                         self.apply_latency(&a.name, &b.name, default_latency_distr);
                     } else {
                         panic!(
-                            "No latency configured for pool pair ({}, {}). Either configure it explicitly or set up a default latency distribution.",
+                            "no latency configured for pool pair ({}, {}). Either configure it explicitly or set up a default latency distribution.",
                             a.name, b.name
                         )
                     }
@@ -324,11 +324,8 @@ impl SimulationBuilder {
             }
             SimulationFlavor::Par(threads) => {
                 let workers = Workers::new(services, factories, threads, self.seed);
-                Box::new(ScalableRunner::new(
-                    runner_core,
-                    workers,
-                    self.safe_parallel_window,
-                ))
+                let runner = ScalableRunner::new(runner_core, workers, self.safe_parallel_window);
+                Box::new(runner)
             }
         }
     }
