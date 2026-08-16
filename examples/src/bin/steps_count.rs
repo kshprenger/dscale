@@ -6,10 +6,7 @@ fn main() {
         .add_pool::<Ring>(SOME_POOL, 10)
         .within_pool_latency(
             SOME_POOL,
-            LatencyDistribution::Uniform {
-                low: Jiffies(1),
-                high: Jiffies(1),
-            },
+            LatencyDistribution::Constant { value: Jiffies(1) },
         )
         .time_budget(Jiffies(1_000_000))
         .seq_sched()
