@@ -5,7 +5,7 @@ fn main() {
     macro_rules! base_runner {
         () => {
             SimulationBuilder::new()
-                .add_pool::<BroadcastProcess>(SOME_POOL, 5)
+                .add_to_pool::<BroadcastProcess>(SOME_POOL, 5)
                 .within_pool_latency(
                     SOME_POOL,
                     LatencyDistribution::Uniform {

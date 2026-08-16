@@ -7,7 +7,7 @@ fn main() {
     let ring_size = 1000;
 
     let mut sim = SimulationBuilder::new()
-        .add_pool::<Ring>(SOME_POOL, ring_size)
+        .add_to_pool::<Ring>(SOME_POOL, ring_size)
         .within_pool_latency(
             SOME_POOL,
             LatencyDistribution::Uniform {

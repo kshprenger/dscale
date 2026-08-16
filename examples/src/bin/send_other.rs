@@ -26,7 +26,7 @@ impl dscale::Process for Proc {
 fn main() {
     let pool_size = 100;
     let mut sim = SimulationBuilder::new()
-        .add_pool::<Proc>(SOME_POOL, pool_size)
+        .add_to_pool::<Proc>(SOME_POOL, pool_size)
         .default_latency(LatencyDistribution::Constant {
             value: Jiffies(100),
         })

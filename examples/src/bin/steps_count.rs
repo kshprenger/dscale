@@ -3,7 +3,7 @@ use examples::{SOME_POOL, ring::Ring};
 
 fn main() {
     let mut sim = SimulationBuilder::new()
-        .add_pool::<Ring>(SOME_POOL, 10)
+        .add_to_pool::<Ring>(SOME_POOL, 10)
         .within_pool_latency(
             SOME_POOL,
             LatencyDistribution::Constant { value: Jiffies(1) },

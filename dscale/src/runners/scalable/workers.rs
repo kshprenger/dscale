@@ -252,7 +252,7 @@ mod tests {
 
     fn build_parallel_simulation() -> Box<dyn SimulationRunner> {
         SimulationBuilder::new()
-            .add_pool::<ReadsKvFromDefault>("pool", PROCESS_COUNT)
+            .add_to_pool::<ReadsKvFromDefault>("pool", PROCESS_COUNT)
             .within_pool_latency(
                 "pool",
                 LatencyDistribution::Uniform {

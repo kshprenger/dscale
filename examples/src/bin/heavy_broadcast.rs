@@ -12,7 +12,7 @@ fn main() {
     macro_rules! base_sim {
         () => {
             SimulationBuilder::new()
-                .add_pool::<HeavyProcess>("pool", 300)
+                .add_to_pool::<HeavyProcess>("pool", 300)
                 .within_pool_latency(
                     "pool",
                     LatencyDistribution::Constant {

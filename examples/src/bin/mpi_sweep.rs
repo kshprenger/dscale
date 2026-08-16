@@ -29,7 +29,7 @@ fn main() {
 
     let results = mpi::distribute(grid, |p| {
         let mut sim = SimulationBuilder::new()
-            .add_pool::<BroadcastProcess>(SOME_POOL, p.pool_size)
+            .add_to_pool::<BroadcastProcess>(SOME_POOL, p.pool_size)
             .within_pool_latency(
                 SOME_POOL,
                 LatencyDistribution::Uniform {

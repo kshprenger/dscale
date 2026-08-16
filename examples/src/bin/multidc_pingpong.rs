@@ -6,8 +6,8 @@ use examples::{
 
 fn main() {
     let mut sim = SimulationBuilder::new()
-        .add_pool::<PingProcess>(PING_POOL, 3)
-        .add_pool::<PongProcess>(PONG_POOL, 2)
+        .add_to_pool::<PingProcess>(PING_POOL, 3)
+        .add_to_pool::<PongProcess>(PONG_POOL, 2)
         .default_latency(LatencyDistribution::Uniform {
             low: Jiffies(0),
             high: Jiffies(10),

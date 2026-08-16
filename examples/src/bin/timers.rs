@@ -3,7 +3,7 @@ use examples::{SOME_POOL, timers::LazyPingPong};
 
 fn main() {
     let mut sim = SimulationBuilder::new()
-        .add_pool::<LazyPingPong>(SOME_POOL, 2)
+        .add_to_pool::<LazyPingPong>(SOME_POOL, 2)
         .within_pool_latency(
             SOME_POOL,
             LatencyDistribution::Uniform {

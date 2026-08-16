@@ -83,7 +83,8 @@ impl SimulationBuilder {
 impl SimulationBuilder {
     /// Creates a named pool of `size` processes of type `P`.
     /// Every process is also added to the [`GLOBAL_POOL`].
-    pub fn add_pool<P: Process + Default + Send + 'static>(
+    /// If pool already exist, it adds the processes to this pool.
+    pub fn add_to_pool<P: Process + Default + Send + 'static>(
         mut self,
         name: &str,
         size: usize,

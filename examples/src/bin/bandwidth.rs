@@ -7,8 +7,8 @@ use examples::{
 fn main() {
     let base = || {
         SimulationBuilder::new()
-            .add_pool::<Sender>(SEND_POOL, 1)
-            .add_pool::<Receiver>(RECV_POOL, 1)
+            .add_to_pool::<Sender>(SEND_POOL, 1)
+            .add_to_pool::<Receiver>(RECV_POOL, 1)
             .default_latency(LatencyDistribution::Uniform {
                 low: Jiffies(0),
                 high: Jiffies(10),

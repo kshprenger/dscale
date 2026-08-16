@@ -18,7 +18,7 @@
 //! between processes or back to the host.
 //!
 //! These functions may be called from a process's `Default` implementation:
-//! [`crate::SimulationBuilder::add_pool`] defers `P::default()` until the
+//! [`crate::SimulationBuilder::add_to_pool`] defers `P::default()` until the
 //! simulation is built, so the store is already set up by the time it runs.
 //! High modify load on the same key(s) under the parallel scheduler can
 //! introduce contention.
