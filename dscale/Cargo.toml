@@ -18,6 +18,7 @@
 name = "dscale"
 version = "0.7.2"
 edition = "2024"
+rust-version = "1.98"
 authors = ["Konstantin Shprenger <konstantin@shprenger.com>"]
 license = "GPL-3.0-or-later"
 description = "A fast & deterministic simulation framework for benchmarking and testing distributed systems"
@@ -34,13 +35,13 @@ categories = ["simulation", "development-tools::testing", "network-programming"]
 mpi = []
 
 [dependencies]
-env_logger = { version = "0.11.10", default-features = false, features = ["humantime"]  }
+env_logger = { version = "0.11.11", default-features = false, features = ["humantime"]  }
 smallvec = { version = "1", features = ["union"] }
-log = { version = "0.4.32", features = ["release_max_level_info"] }
+log = { version = "0.4.33", features = ["release_max_level_info"] }
 mimalloc = "0.1.52"
-rand = {version = "0.10.1", default-features = false}
+rand = {version = "0.10.2", default-features = false}
 rand_distr = "0.6.0"
-rustc-hash = "2.1.2"
+rustc-hash = "2.1.3"
 dashmap = "6.2.1"
 
 [package.metadata.release]

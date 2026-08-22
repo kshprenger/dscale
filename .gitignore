@@ -5,3 +5,4 @@ target
 **/mutants.out*/
 .DS_Store
 *.py
+zig
