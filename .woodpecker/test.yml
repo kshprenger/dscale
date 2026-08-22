@@ -8,14 +8,14 @@ when:
 
 steps:
   test:
-    image: rust
+    image: rust:1.98.0-alpine3.21
     environment:
       CARGO_HOME: /woodpecker/cache/cargo
       CARGO_TARGET_DIR: /woodpecker/cache/target
       PATH: /woodpecker/cache/cargo/bin:/usr/local/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     commands:
-      - cargo install just
-      - just test
+      - apk add make
+      - make test
     volumes:
       - /woodpecker/cache/dscale/cargo:/woodpecker/cache/cargo
       - /woodpecker/cache/dscale/target:/woodpecker/cache/target
