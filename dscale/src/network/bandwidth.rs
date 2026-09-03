@@ -14,7 +14,63 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+use std::ops::Add;
+
 use crate::{Pid, jiffy::Jiffies, topology::Topology};
+
+/// Bandwidth unit consumed by simulation builder.
+/// Represents bandwidth using bytes per virtual second constraint.
+/// You should specify how much jiffies does one second contain using [`crate::SimulationBuilder::jiffies_per_second`].
+/// By default convertion value is 1000 jiffies per second.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PerSecond {
+    B(usize),
+    Kb(usize),
+    Mb(usize),
+    Gb(usize),
+}
+
+impl PerSecond {
+    const KB: usize = 1_000;
+    const MB: usize = 1_000_000;
+    const GB: usize = 1_000_000_000;
+
+    fn to_bytes_per_second(self) -> usize {
+        match self {
+            PerSecond::B(b) => b,
+            PerSecond::Kb(kb) => kb.saturating_mul(Self::KB),
+            PerSecond::Mb(mb) => mb.saturating_mul(Self::MB),
+            PerSecond::Gb(gb) => gb.saturating_mul(Self::GB),
+        }
+    }
+
+    fn from_bytes_per_second(bytes: usize) -> Self {
+        if bytes >= Self::GB && bytes % Self::GB == 0 {
+            PerSecond::Gb(bytes / Self::GB)
+        } else if bytes >= Self::MB && bytes % Self::MB == 0 {
+            PerSecond::Mb(bytes / Self::MB)
+        } else if bytes >= Self::KB && bytes % Self::KB == 0 {
+            PerSecond::Kb(bytes / Self::KB)
+        } else {
+            PerSecond::B(bytes)
+        }
+    }
+
+    fn to_bytes_per_jiffy(self, jiffies_per_second: usize) -> usize {
+        self.to_bytes_per_second() / jiffies_per_second
+    }
+}
+
+impl Add<PerSecond> for PerSecond {
+    type Output = PerSecond;
+
+    fn add(self, rhs: PerSecond) -> Self::Output {
+        PerSecond::from_bytes_per_second(
+            self.to_bytes_per_second()
+                .saturating_add(rhs.to_bytes_per_second()),
+        )
+    }
+}
 
 /// Per-pool NIC bandwidth configuration.
 #[derive(Clone, Copy, Default, Debug)]
@@ -24,7 +80,10 @@ pub enum BandwidthConfig {
     Unbounded,
 
     /// Limits throughput to the given number of bytes per jiffy.
-    Bounded { inbound: usize, outbound: usize },
+    Bounded {
+        inbound: PerSecond,
+        outbound: PerSecond,
+    },
 }
 
 pub(crate) struct Bandwidth {
@@ -35,11 +94,14 @@ pub(crate) struct Bandwidth {
 }
 
 impl Bandwidth {
-    pub(crate) fn new(topology: &Topology, proc_num: usize) -> Self {
+    pub(crate) fn new(topology: &Topology, jiffies_per_second: usize, proc_num: usize) -> Self {
         let (in_bandwidth, out_bandwidth) = (0..proc_num)
             .map(|pid| match topology.get_bandwidth(pid) {
                 BandwidthConfig::Unbounded => (usize::MAX, usize::MAX),
-                BandwidthConfig::Bounded { inbound, outbound } => (inbound, outbound),
+                BandwidthConfig::Bounded { inbound, outbound } => (
+                    inbound.to_bytes_per_jiffy(jiffies_per_second),
+                    outbound.to_bytes_per_jiffy(jiffies_per_second),
+                ),
             })
             .unzip();
 
@@ -213,5 +275,25 @@ mod tests {
         // per-jiffy budget should not be delayed.
         let delay = Bandwidth::charge(&mut b_passed, bandwidth, 5, Jiffies(0));
         assert_eq!(delay, None);
+    }
+
+    #[test]
+    fn same_unit() {
+        assert_eq!(PerSecond::Kb(3) + PerSecond::Kb(4), PerSecond::Kb(7));
+    }
+
+    #[test]
+    fn mixed_units_exact() {
+        assert_eq!(PerSecond::Mb(1) + PerSecond::Kb(500), PerSecond::Kb(1_500));
+        assert_eq!(PerSecond::Kb(999) + PerSecond::B(1_000), PerSecond::Mb(1));
+        assert_eq!(
+            PerSecond::Gb(1) + PerSecond::B(1),
+            PerSecond::B(1_000_000_001)
+        );
+    }
+
+    #[test]
+    fn zero() {
+        assert_eq!(PerSecond::Mb(0) + PerSecond::B(0), PerSecond::B(0));
     }
 }

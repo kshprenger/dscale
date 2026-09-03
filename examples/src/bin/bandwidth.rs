@@ -41,9 +41,10 @@ fn main() {
 
     {
         let mut bounded = base()
+            .jiffies_per_second(1000) // One jiffy == one millisecond
             .default_bandwidth(BandwidthConfig::Bounded {
-                inbound: 1,
-                outbound: 1,
+                inbound: PerSecond::Kb(1) + PerSecond::B(500), // 1.5 Kb per second
+                outbound: PerSecond::Mb(1),
             })
             .build();
         kv::set::<usize>("messages_sent", 0);
@@ -58,11 +59,12 @@ fn main() {
         // Only SEND_POOL gets a bandwidth cap; RECV_POOL stays on the
         // (unbounded) default.
         let mut pool_bounded = base()
+            .jiffies_per_second(1000) // One jiffy == one millisecond
             .pool_bandwidth(
                 SEND_POOL,
                 BandwidthConfig::Bounded {
-                    inbound: 1,
-                    outbound: 1,
+                    inbound: PerSecond::Kb(1),
+                    outbound: PerSecond::Kb(1),
                 },
             )
             .build();

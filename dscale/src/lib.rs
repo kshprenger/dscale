@@ -74,6 +74,7 @@ pub use services::unique_id;
 
 pub use network::BandwidthConfig;
 pub use network::LatencyDistribution;
+pub use network::PerSecond;
 
 pub use topology::GLOBAL_POOL;
 

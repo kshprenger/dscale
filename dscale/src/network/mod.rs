@@ -21,6 +21,7 @@ use std::hint;
 use std::sync::Arc;
 
 pub use bandwidth::BandwidthConfig;
+pub use bandwidth::PerSecond;
 pub use latency::LatencyDistribution;
 
 use crate::GLOBAL_POOL;
@@ -47,11 +48,11 @@ pub(crate) struct Network {
 }
 
 impl Network {
-    pub(crate) fn new(seed: Seed, topology: Arc<Topology>) -> Self {
+    pub(crate) fn new(seed: Seed, topology: Arc<Topology>, jiffies_per_second: usize) -> Self {
         let proc_num = topology.list_pool(GLOBAL_POOL).len();
         Self {
             latency: Latency::new(Randomizer::new(seed), topology.clone()),
-            bandwidth: Bandwidth::new(&topology, proc_num),
+            bandwidth: Bandwidth::new(&topology, jiffies_per_second, proc_num),
         }
     }
 }

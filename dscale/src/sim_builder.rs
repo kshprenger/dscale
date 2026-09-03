@@ -56,6 +56,7 @@ pub struct SimulationBuilder {
     simulation_name: Option<String>,
     default_latency: Option<LatencyDistribution>,
     default_bandwidth: BandwidthConfig,
+    jiffies_per_second: usize,
 }
 
 impl SimulationBuilder {
@@ -76,6 +77,7 @@ impl SimulationBuilder {
             simulation_name: None,
             default_latency: None,
             default_bandwidth: BandwidthConfig::default(),
+            jiffies_per_second: 1000,
         }
     }
 }
@@ -174,6 +176,13 @@ impl SimulationBuilder {
     /// explicit configuration set via [`SimulationBuilder::pool_bandwidth`].
     pub fn default_bandwidth(mut self, bandwidth: BandwidthConfig) -> Self {
         self.default_bandwidth = bandwidth;
+        self
+    }
+
+    /// Sets amount of jiffies in one virtual second for bandwidth calculation.
+    /// By default convertion value is 1000 jiffies per second.
+    pub fn jiffies_per_second(mut self, jiffies_per_second: usize) -> Self {
+        self.jiffies_per_second = jiffies_per_second;
         self
     }
 
@@ -298,7 +307,7 @@ impl SimulationBuilder {
             self.pool_pair_to_latency,
             self.pool_to_bandwidth,
         );
-        let network = Network::new(self.seed, topology.clone());
+        let network = Network::new(self.seed, topology.clone(), self.jiffies_per_second);
         let factories: Vec<ProcessFactory> = self
             .handles
             .into_iter()
