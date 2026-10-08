@@ -104,17 +104,27 @@ impl Workers {
         } = self.setup.take().expect("workers already started");
         let k_threads = per_thread.len();
         log::warn!("Using {k_threads} threads for simulation");
+        let core_ids = core_affinity::get_core_ids().filter(|ids| !ids.is_empty());
         let (ready_tx, ready_rx) = mpsc::sync_channel::<()>(k_threads);
 
         self.threads = per_thread
             .into_iter()
-            .map(|owned_factories| {
+            .enumerate()
+            .map(|(idx, owned_factories)| {
                 let (work_tx, work_rx) =
                     mpsc::sync_channel::<WorkItem>((4 * owned_factories.len()).next_power_of_two());
                 let result_tx = result_tx.clone();
                 let ready_tx = ready_tx.clone();
                 let services_clone = services.clone();
+                let core = core_ids.as_ref().map(|ids| ids[idx % ids.len()]);
                 let join = thread::spawn(move || {
+                    if let Some(core) = core {
+                        if core_affinity::set_for_current(core) {
+                            log::info!("Pinned worker {idx} to core {}", core.id);
+                        } else {
+                            log::debug!("Could not pin worker {idx} to core {}", core.id);
+                        }
+                    }
                     setup_services(services_clone);
                     setup_process_access(seed, Some(result_tx));
                     let owned_procs: Vec<(usize, ProcessPtr)> = owned_factories
