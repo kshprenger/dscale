@@ -23,7 +23,7 @@ use log::trace;
 pub use thread_number::ThreadNumber;
 pub(crate) use workers::Workers;
 
-use std::{cmp::Reverse, collections::VecDeque, hint, usize};
+use std::{cmp::Reverse, collections::VecDeque, hint};
 
 use crate::{
     Pid,
