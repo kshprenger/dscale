@@ -31,7 +31,6 @@ use crate::{
     network::{BandwidthConfig, Network},
     random::Seed,
     runners::{Runner, core::RunnerCore, scalable::ScalableRunner, seq::SeqRunner},
-    sim_flavor::SimulationFlavor,
     topology::{GLOBAL_POOL, Topology},
 };
 
@@ -50,7 +49,7 @@ pub struct SimulationBuilder {
     pools: FxHashMap<PoolPtr, Vec<Pid>>,
     pool_pair_to_latency: PoolPairToLatency,
     pool_to_bandwidth: PoolToBandwidth,
-    flavor: SimulationFlavor,
+    threads: Option<ThreadNumber>,
     safe_parallel_window: Jiffies,
     fault_events: Vec<Reverse<TimedEvent>>,
     simulation_name: Option<String>,
@@ -71,7 +70,7 @@ impl SimulationBuilder {
             pools: FxHashMap::default(),
             pool_pair_to_latency: PoolPairToLatency::default(),
             pool_to_bandwidth: PoolToBandwidth::default(),
-            flavor: SimulationFlavor::default(),
+            threads: None,
             safe_parallel_window: Jiffies(usize::MAX),
             fault_events: Vec::new(),
             simulation_name: None,
@@ -199,13 +198,13 @@ impl SimulationBuilder {
 
     /// Selects single-threaded execution mode (default).
     pub fn seq_sched(mut self) -> Self {
-        self.flavor = SimulationFlavor::Seq;
+        self.threads = None;
         self
     }
 
     /// Selects parallel execution mode using the given number of worker threads.
     pub fn par_sched(mut self, threads: ThreadNumber) -> Self {
-        self.flavor = SimulationFlavor::Par(threads);
+        self.threads = Some(threads);
         self
     }
 
@@ -326,12 +325,12 @@ impl SimulationBuilder {
 
         runner_core.seed_events(self.fault_events);
 
-        match self.flavor {
-            SimulationFlavor::Seq => {
+        match self.threads {
+            None => {
                 let runner = SeqRunner::new(runner_core, factories, self.seed);
                 Runner::Seq(runner)
             }
-            SimulationFlavor::Par(threads) => {
+            Some(threads) => {
                 let workers = Workers::new(services, factories, threads, self.seed);
                 let runner = ScalableRunner::new(runner_core, workers, self.safe_parallel_window);
                 Runner::Par(runner)

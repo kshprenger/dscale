@@ -43,7 +43,6 @@ mod runners;
 /// Services to use with simulation: key-value store, process interaction, uid generator.
 pub mod services;
 mod sim_builder;
-mod sim_flavor;
 mod timer;
 mod topology;
 
