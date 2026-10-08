@@ -45,31 +45,39 @@ impl CompleteStatus {
 }
 
 /// Execution engine returned by [`crate::SimulationBuilder::build`].
-pub trait SimulationRunner {
+pub enum Runner {
+    Seq(seq::SeqRunner),
+    Par(scalable::ScalableRunner),
+}
+
+impl Runner {
     /// Runs the simulation until the total time budget is exhausted
     /// or no more events remain.
-    fn run_full_budget(&mut self) -> CompleteStatus;
+    pub fn run_full_budget(&mut self) -> CompleteStatus {
+        match self {
+            Runner::Seq(runner) => runner.run_full_budget(),
+            Runner::Par(runner) => runner.run_full_budget(),
+        }
+    }
 
     /// Runs up to `k` steps and returns the outcome.
     ///
     /// The simulation can be resumed by calling this method again.
-    fn run_steps(&mut self, k: usize) -> CompleteStatus;
+    pub fn run_steps(&mut self, k: usize) -> CompleteStatus {
+        match self {
+            Runner::Seq(runner) => runner.run_steps(k),
+            Runner::Par(runner) => runner.run_steps(k),
+        }
+    }
 
     /// Runs the simulation for at most `sub_budget` additional time.
     ///
     /// Stops early if the total time budget is hit or no more events remain.
     /// The simulation can be resumed by calling any run method again.
-    fn run_sub_budget(&mut self, sub_budget: Jiffies) -> CompleteStatus;
-}
-
-impl SimulationRunner for Box<dyn SimulationRunner> {
-    fn run_full_budget(&mut self) -> CompleteStatus {
-        (**self).run_full_budget()
-    }
-    fn run_steps(&mut self, k: usize) -> CompleteStatus {
-        (**self).run_steps(k)
-    }
-    fn run_sub_budget(&mut self, sub_budget: Jiffies) -> CompleteStatus {
-        (**self).run_sub_budget(sub_budget)
+    pub fn run_sub_budget(&mut self, sub_budget: Jiffies) -> CompleteStatus {
+        match self {
+            Runner::Seq(runner) => runner.run_sub_budget(sub_budget),
+            Runner::Par(runner) => runner.run_sub_budget(sub_budget),
+        }
     }
 }

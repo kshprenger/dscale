@@ -25,7 +25,7 @@ fn main() {
     run_sim(base_runner!().par_sched(ThreadNumber::MatchCores).build());
 }
 
-fn run_sim(mut runner: impl SimulationRunner) {
+fn run_sim(mut runner: Runner) {
     kv::set::<usize>("passes", 0);
 
     runner.run_full_budget();

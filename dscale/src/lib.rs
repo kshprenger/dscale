@@ -82,6 +82,6 @@ pub use random::Seed;
 
 pub use jiffy::Jiffies;
 pub use runners::CompleteStatus;
-pub use runners::SimulationRunner;
+pub use runners::Runner;
 pub use runners::scalable::ThreadNumber;
 pub use timer::TimerId;

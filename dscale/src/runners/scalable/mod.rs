@@ -30,14 +30,14 @@ use crate::{
     events::{Event, PidEvent},
     jiffy::Jiffies,
     runners::{
-        CompleteStatus, SimulationRunner,
+        CompleteStatus,
         core::RunnerCore,
         scalable::task::{TaskId, TaskIndex, TaskResult},
     },
     unique_id,
 };
 
-pub(crate) struct ScalableRunner {
+pub struct ScalableRunner {
     core: RunnerCore,
     workers: Workers,
     window_delta: Jiffies,
@@ -84,16 +84,16 @@ impl ScalableRunner {
     }
 }
 
-impl SimulationRunner for ScalableRunner {
-    fn run_full_budget(&mut self) -> CompleteStatus {
+impl ScalableRunner {
+    pub(crate) fn run_full_budget(&mut self) -> CompleteStatus {
         self.run(None, self.core.time_budget)
     }
 
-    fn run_steps(&mut self, k: usize) -> CompleteStatus {
+    pub(crate) fn run_steps(&mut self, k: usize) -> CompleteStatus {
         self.run(Some(k), self.core.time_budget)
     }
 
-    fn run_sub_budget(&mut self, sub_budget: Jiffies) -> CompleteStatus {
+    pub(crate) fn run_sub_budget(&mut self, sub_budget: Jiffies) -> CompleteStatus {
         let deadline = std::cmp::min(self.core.clock.now() + sub_budget, self.core.time_budget);
         self.run(None, deadline)
     }

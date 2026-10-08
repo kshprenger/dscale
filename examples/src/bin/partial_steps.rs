@@ -22,7 +22,7 @@ fn main() {
     run_sim(base_runner!().par_sched(MatchCores).build());
 }
 
-fn run_sim(mut runner: impl SimulationRunner) {
+fn run_sim(mut runner: Runner) {
     kv::set::<usize>("passes", 0);
     let mut total_steps = 0;
     loop {

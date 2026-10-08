@@ -21,14 +21,14 @@ use crate::{
     events::{Event, PidEvent, TimedEvent},
     process::{ProcessFactory, ProcessPtr},
     random::Seed,
-    runners::{CompleteStatus, SimulationRunner, core::RunnerCore},
+    runners::{CompleteStatus, core::RunnerCore},
     services::{
         kv,
         process_access::{self, setup_process_access},
     },
 };
 
-pub(crate) struct SeqRunner {
+pub struct SeqRunner {
     core: RunnerCore,
     procs: Vec<ProcessPtr>,
     factories: Vec<ProcessFactory>,
@@ -136,16 +136,16 @@ impl SeqRunner {
     }
 }
 
-impl SimulationRunner for SeqRunner {
-    fn run_full_budget(&mut self) -> CompleteStatus {
+impl SeqRunner {
+    pub(crate) fn run_full_budget(&mut self) -> CompleteStatus {
         self.run_loop(self.core.time_budget, None)
     }
 
-    fn run_steps(&mut self, k: usize) -> CompleteStatus {
+    pub(crate) fn run_steps(&mut self, k: usize) -> CompleteStatus {
         self.run_loop(self.core.time_budget, Some(k))
     }
 
-    fn run_sub_budget(&mut self, sub_budget: Jiffies) -> CompleteStatus {
+    pub(crate) fn run_sub_budget(&mut self, sub_budget: Jiffies) -> CompleteStatus {
         let deadline = std::cmp::min(self.core.clock.now() + sub_budget, self.core.time_budget);
         self.run_loop(deadline, None)
     }

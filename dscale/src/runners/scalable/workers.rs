@@ -213,7 +213,7 @@ impl Drop for Workers {
 mod tests {
     use crate::{
         Jiffies, LatencyDistribution, MessagePtr, Pid, Process, Seed, SimulationBuilder,
-        SimulationRunner, ThreadNumber, TimerId, pid, services::kv,
+        Runner, ThreadNumber, TimerId, pid, services::kv,
     };
 
     const CONFIG: &str = "parallel_default_config";
@@ -250,7 +250,7 @@ mod tests {
         fn on_timer(&mut self, _id: TimerId) {}
     }
 
-    fn build_parallel_simulation() -> Box<dyn SimulationRunner> {
+    fn build_parallel_simulation() -> Runner {
         SimulationBuilder::new()
             .add_to_pool::<ReadsKvFromDefault>("pool", PROCESS_COUNT)
             .within_pool_latency(

@@ -30,7 +30,7 @@ use crate::{
     jiffy::Jiffies,
     network::{BandwidthConfig, Network},
     random::Seed,
-    runners::{SimulationRunner, core::RunnerCore, scalable::ScalableRunner, seq::SeqRunner},
+    runners::{Runner, core::RunnerCore, scalable::ScalableRunner, seq::SeqRunner},
     sim_flavor::SimulationFlavor,
     topology::{GLOBAL_POOL, Topology},
 };
@@ -263,7 +263,7 @@ impl SimulationBuilder {
     ///
     /// Panics if a pool pair has no configured latency and no
     /// [`SimulationBuilder::default_latency`] is set.
-    pub fn build(mut self) -> Box<dyn SimulationRunner> {
+    pub fn build(mut self) -> Runner {
         Self::init_logger(self.simulation_name.clone());
 
         let mut user_pools: Vec<PoolPtr> = self
@@ -329,12 +329,12 @@ impl SimulationBuilder {
         match self.flavor {
             SimulationFlavor::Seq => {
                 let runner = SeqRunner::new(runner_core, factories, self.seed);
-                Box::new(runner)
+                Runner::Seq(runner)
             }
             SimulationFlavor::Par(threads) => {
                 let workers = Workers::new(services, factories, threads, self.seed);
                 let runner = ScalableRunner::new(runner_core, workers, self.safe_parallel_window);
-                Box::new(runner)
+                Runner::Par(runner)
             }
         }
     }
