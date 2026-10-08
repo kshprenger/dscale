@@ -23,16 +23,16 @@ use log::trace;
 pub use thread_number::ThreadNumber;
 pub(crate) use workers::Workers;
 
-use std::{cmp::Reverse, collections::VecDeque, hint};
+use std::{cmp::Reverse, collections::BinaryHeap, hint};
 
 use crate::{
     Pid,
-    events::{Event, PidEvent},
+    events::{Event, PidEvent, TimedEvent},
     jiffy::Jiffies,
     runners::{
         CompleteStatus,
-        core::RunnerCore,
-        scalable::task::{TaskId, TaskIndex, TaskResult},
+        core::{HandleOutcome, RunnerCore},
+        scalable::task::{PendingEvent, TaskIndex, TaskResult},
     },
     unique_id,
 };
@@ -44,9 +44,11 @@ pub struct ScalableRunner {
     on_execution: TaskIndex,
     // Whether a process currently has a task executing in the thread pool.
     busy: Vec<bool>,
-    // Per-process queue of tasks within the window but deferred because the process is busy.
-    // Keeps sequential order per process within window
-    waiting: Vec<VecDeque<(TaskId, PidEvent)>>,
+    // Per-process heap of events that lie within the window, ordered by invocation time.
+    // Events outside the window live in the global queue and are fed here as time advances.
+    local: Vec<BinaryHeap<Reverse<PendingEvent>>>,
+    // While suspended (between run calls) no tasks are spawned from local heaps.
+    suspended: bool,
 }
 
 impl ScalableRunner {
@@ -59,7 +61,8 @@ impl ScalableRunner {
             window_delta: safe_window,
             on_execution: TaskIndex::new(4 * num_procs),
             busy: vec![false; num_procs],
-            waiting: (0..num_procs).map(|_| VecDeque::new()).collect(),
+            local: (0..num_procs).map(|_| BinaryHeap::new()).collect(),
+            suspended: false,
         }
     }
 
@@ -67,19 +70,87 @@ impl ScalableRunner {
         if self.core.mark_started() {
             self.workers.start();
             for pid in 0..self.workers.num_procs() {
-                let task_id = (Jiffies(0), unique_id());
-                self.schedule(task_id, pid, PidEvent::Start);
+                self.route(TimedEvent {
+                    invocation_time: Jiffies(0),
+                    event: Event::Pid {
+                        pid,
+                        event: PidEvent::Start,
+                    },
+                });
             }
         }
     }
 
-    fn schedule(&mut self, task_id: TaskId, pid: Pid, event: PidEvent) {
-        self.on_execution.push(Reverse(task_id));
-        if self.busy[pid] {
-            self.waiting[pid].push_back((task_id, event));
-        } else {
-            self.busy[pid] = true;
-            self.workers.spawn_event(task_id, pid, event);
+    /// Routes a scheduled event to the target process's local heap when it lies
+    /// within the current window, or to the global queue otherwise.
+    fn route(&mut self, timed_event: TimedEvent) {
+        let TimedEvent {
+            invocation_time,
+            event,
+        } = timed_event;
+        match event {
+            Event::Fault(event) => {
+                hint::cold_path();
+                // Do not spawn faults.
+                // This also leads to the fact faults will not be counted as steps.
+                self.core.handle_fault_event(event);
+            }
+            Event::Pid { pid, event } => {
+                let now = self.core.clock.now();
+                if invocation_time - now <= self.window_delta {
+                    self.local[pid].push(Reverse(PendingEvent {
+                        task_id: (invocation_time, unique_id()),
+                        event,
+                    }));
+                } else {
+                    self.core.event_queue.push(Reverse(TimedEvent {
+                        invocation_time,
+                        event: Event::Pid { pid, event },
+                    }));
+                }
+            }
+        }
+    }
+
+    /// Moves events that entered the window from the global queue into local heaps.
+    fn feed_local(&mut self) {
+        while let Some(next_event) = self.core.event_queue.peek() {
+            let t = next_event.0.invocation_time;
+            let now = self.core.clock.now();
+            if t > now && t - now > self.window_delta {
+                break;
+            }
+
+            let next_event = unsafe { self.core.event_queue.pop().unwrap_unchecked().0 };
+            self.route(next_event);
+        }
+    }
+
+    /// Spawns at most one task for the given process, keeping its events sequential.
+    /// Returns whether a task was spawned.
+    fn dispatch(&mut self, pid: Pid) -> bool {
+        if self.suspended || self.busy[pid] {
+            return false;
+        }
+        while let Some(Reverse(pending)) = self.local[pid].pop() {
+            let time = pending.task_id.0;
+            match self.core.handle_pid_event(time, pid, pending.event) {
+                HandleOutcome::Ready(event) => {
+                    self.on_execution.push(Reverse(pending.task_id));
+                    self.busy[pid] = true;
+                    self.workers.spawn_event(pending.task_id, pid, event);
+                    return true;
+                }
+                HandleOutcome::Deferred(deferred) => self.route(deferred),
+                HandleOutcome::Discarded => {}
+            }
+        }
+        false
+    }
+
+    fn dispatch_all(&mut self) {
+        for pid in 0..self.workers.num_procs() {
+            self.dispatch(pid);
         }
     }
 }
@@ -108,6 +179,7 @@ impl ScalableRunner {
     }
 
     fn coordinate(&mut self, max_steps: Option<usize>, deadline: Jiffies) -> CompleteStatus {
+        self.suspended = false;
         self.core.steps_made = 0;
         self.core.max_steps = max_steps;
         self.core.deadline = deadline;
@@ -153,70 +225,173 @@ impl ScalableRunner {
         self.core.steps_made += 1;
         let source = task_result.pid;
         let now = task_result.invocation_time;
-        self.core.resolve_events(now, source, task_result.events);
+        let now_clock = self.core.clock.now();
+        let window = self.window_delta;
+        let local = &mut self.local;
+        self.core
+            .resolve_events(now, source, task_result.events, &mut |timed| {
+                let TimedEvent {
+                    invocation_time,
+                    event,
+                } = timed;
+                match event {
+                    Event::Pid { pid, event } if invocation_time - now_clock <= window => {
+                        local[pid].push(Reverse(PendingEvent {
+                            task_id: (invocation_time, unique_id()),
+                            event,
+                        }));
+                        None
+                    }
+                    event => Some(TimedEvent {
+                        invocation_time,
+                        event,
+                    }),
+                }
+            });
         self.on_execution.remove(Reverse(task_result.id));
-
-        if let Some((waiting_id, waiting_event)) = self.waiting[source].pop_front() {
-            self.workers.spawn_event(waiting_id, source, waiting_event);
-        } else {
-            self.busy[source] = false;
-        }
+        self.busy[source] = false;
     }
 
     fn try_advance(&mut self) {
         self.try_move_window();
-        self.spawn_within_window();
+        self.feed_local();
+        self.dispatch_all();
     }
 
     fn try_move_window(&mut self) {
-        if let Some(top) = self.on_execution.peek() {
-            // There is still some top task executing in the window — move to this task
-            self.core.advance_time(top.0.0);
+        let now = self.core.clock.now();
+        let next_task = self.on_execution.peek().map(|top| top.0.0);
+        let next_local = self
+            .local
+            .iter()
+            .filter_map(|heap| heap.peek())
+            .map(|pending| pending.0.task_id.0)
+            .min();
+        let next_global = self
+            .core
+            .event_queue
+            .peek()
+            .map(|event| event.0.invocation_time);
+        let next = [next_task, next_local, next_global]
+            .into_iter()
+            .flatten()
+            .min();
 
-            // No tasks in the window — try to find new task outside the window
-        } else if let Some(next_event) = self.core.event_queue.peek() {
-            self.core.advance_time(next_event.0.invocation_time);
-        } else {
-            // No more events — quiesced.
-            // Coordinate will exit on the next iteration
-        }
-    }
-
-    fn spawn_within_window(&mut self) {
-        while let Some(next_event) = self.core.event_queue.peek() {
-            let t = next_event.0.invocation_time;
-            if t - self.core.clock.now() > self.window_delta {
-                break;
-            }
-
-            let next_event = unsafe { self.core.event_queue.pop().unwrap_unchecked().0 };
-
-            match next_event.event {
-                Event::Fault(event) => {
-                    hint::cold_path();
-                    // Do not spawn faults.
-                    // This also leads to the fact faults will not be counted as steps.
-                    self.core.handle_fault_event(event);
-                }
-                Event::Pid { pid, event } => {
-                    let task_id = (t, unique_id());
-                    if let Some(event) = self.core.handle_pid_event(t, pid, event) {
-                        self.schedule(task_id, pid, event);
-                    }
-                }
-            }
+        if let Some(next) = next.filter(|&next| next > now) {
+            self.core.advance_time(next);
         }
     }
 
     fn join_workers(&mut self) {
-        for queue in &mut self.waiting {
-            queue.clear();
-        }
-        while self.busy.iter().any(|&b| b) {
+        // Suspend dispatching but keep ingesting so in-flight events are not lost
+        // and can be resumed by the next run call.
+        self.suspended = true;
+        while self.busy.iter().any(|&busy| busy) {
             match self.workers.next_result() {
-                Ok(result) => self.busy[result.pid] = false,
+                Ok(result) => self.ingest(result),
                 Err(_) => unreachable!("unexpected worker disconnection"),
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cmp::Reverse;
+
+    use crate::{
+        Jiffies, LatencyDistribution, MessagePtr, Pid, Process, Runner, Seed, SimulationBuilder,
+        ThreadNumber, TimerId,
+        events::{Event, PidEvent, TimedEvent},
+        now, pid, schedule_timer_after,
+        services::kv,
+    };
+
+    const FIRINGS: &str = "in_window_timer_firings";
+
+    #[derive(Default)]
+    struct DelayedTimer {
+        scheduled: Option<TimerId>,
+    }
+
+    impl Process for DelayedTimer {
+        fn on_start(&mut self) {
+            let delay = if pid() == 0 { Jiffies(9) } else { Jiffies(15) };
+            self.scheduled = Some(schedule_timer_after(delay));
+        }
+
+        fn on_message(&mut self, _from: Pid, _message: MessagePtr) {}
+
+        fn on_timer(&mut self, id: TimerId) {
+            kv::modify::<Vec<(Pid, Jiffies)>>(FIRINGS, |firings| {
+                firings.push((pid(), now()));
+            });
+            // pid 0 schedules a follow-up timer one jiffy later: it lies inside
+            // the safe window and must not be lost.
+            if pid() == 0 && self.scheduled == Some(id) {
+                self.scheduled = None;
+                schedule_timer_after(Jiffies(1));
+            }
+        }
+    }
+
+    fn build(par: bool) -> Runner {
+        let builder = SimulationBuilder::new()
+            .add_to_pool::<DelayedTimer>("pool", 2)
+            .within_pool_latency("pool", LatencyDistribution::Constant { value: Jiffies(10) })
+            .time_budget(Jiffies(1_000))
+            .seed(Seed::default());
+
+        if par {
+            builder.par_sched(ThreadNumber::Specific(1)).build()
+        } else {
+            builder.seq_sched().build()
+        }
+    }
+
+    #[test]
+    fn in_window_timer_is_delivered() {
+        let mut expected = vec![(0, Jiffies(9)), (0, Jiffies(10)), (1, Jiffies(15))];
+        expected.sort_unstable();
+
+        for par in [false, true] {
+            let mut runner = build(par);
+            kv::set(FIRINGS, Vec::<(Pid, Jiffies)>::new());
+            runner.run_full_budget();
+            let mut observed = kv::get::<Vec<(Pid, Jiffies)>>(FIRINGS);
+            observed.sort_unstable();
+            assert_eq!(observed, expected, "par = {par}");
+        }
+    }
+
+    /// The window must never advance past an event that has not executed yet,
+    /// even when the only in-flight task is scheduled later. Otherwise an
+    /// in-window event still sitting in the global queue gets skipped, and its
+    /// time underflows on the following window move.
+    #[test]
+    fn window_move_does_not_skip_pending_event() {
+        let mut runner = build(true);
+        let Runner::Par(par) = &mut runner else {
+            unreachable!("expected a parallel runner")
+        };
+
+        // A task at time 15 is executing; a timer at time 10 was just scheduled
+        // by a task that ran at time 9 (inside the window).
+        par.on_execution.push(Reverse((Jiffies(15), 0)));
+        par.core.advance_time(Jiffies(9));
+        par.core.event_queue.push(Reverse(TimedEvent {
+            invocation_time: Jiffies(10),
+            event: Event::Pid {
+                pid: 0,
+                event: PidEvent::Timer { id: 1 },
+            },
+        }));
+
+        par.try_move_window();
+        assert_eq!(par.core.clock.now(), Jiffies(10));
+
+        par.feed_local();
+        assert!(par.core.event_queue.is_empty());
+        assert_eq!(par.local[0].len(), 1);
     }
 }

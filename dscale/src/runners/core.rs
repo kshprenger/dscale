@@ -38,6 +38,16 @@ use crate::{
 
 use super::clock::Clock;
 
+/// Outcome of feeding a single pid event through the network state machine.
+pub(crate) enum HandleOutcome {
+    /// The event is ready to be executed by the target process.
+    Ready(PidEvent),
+    /// The event was rescheduled by the network and must be routed again.
+    Deferred(TimedEvent),
+    /// The event was dropped (e.g. a broken link).
+    Discarded,
+}
+
 pub(crate) struct RunnerCore {
     pub(super) seed: Seed,
     pub(super) clock: Clock,
@@ -98,30 +108,27 @@ impl RunnerCore {
         invocation_time: Jiffies,
         pid: Pid,
         pid_event: PidEvent,
-    ) -> Option<PidEvent> {
+    ) -> HandleOutcome {
         match pid_event {
             PidEvent::Start => {
                 hint::cold_path();
-                return Some(pid_event);
+                HandleOutcome::Ready(pid_event)
             }
             PidEvent::Message { source, .. } => {
                 match self.network.poll(invocation_time, pid, pid_event) {
-                    NetworkPoll::Await(timed_event) => {
-                        self.event_queue.push(Reverse(timed_event));
-                        trace!("new event queue state:\n{:#?}", self.event_queue);
-                        None
-                    }
+                    NetworkPoll::Await(timed_event) => HandleOutcome::Deferred(timed_event),
                     NetworkPoll::Ready(event) => {
                         if self.fault.is_link_broken(pid, source) {
                             hint::cold_path();
                             debug!("Discarded network message, source: P{source}, target: P{pid}");
-                            return None;
+                            HandleOutcome::Discarded
+                        } else {
+                            HandleOutcome::Ready(event)
                         }
-                        Some(event)
                     }
                 }
             }
-            PidEvent::Timer { .. } => return Some(pid_event),
+            PidEvent::Timer { .. } => HandleOutcome::Ready(pid_event),
         }
     }
 
@@ -146,15 +153,29 @@ impl RunnerCore {
         }
     }
 
-    pub fn resolve_events(&mut self, now: Jiffies, source: Pid, events: CompactEventBatch) {
+    /// Resolves a task's scheduled effects into timed events.
+    ///
+    /// `local` is offered every event first; returning `None` means the caller
+    /// took ownership of it (e.g. placed it in a process-local heap). An event
+    /// handed back with `Some` is pushed onto the global event queue.
+    pub fn resolve_events(
+        &mut self,
+        now: Jiffies,
+        source: Pid,
+        events: CompactEventBatch,
+        local: &mut impl FnMut(TimedEvent) -> Option<TimedEvent>,
+    ) {
         for event in events {
             match event {
                 CompactEvent::Message {
                     destination,
                     message,
-                } => self.resolve_network_event(now, source, destination, message),
+                } => self.resolve_network_event(now, source, destination, message, local),
                 CompactEvent::Timer { id, fire_after } => {
-                    self.resolve_timer_event(now, source, id, fire_after)
+                    let timed_event = Self::resolve_timer_event(now, source, id, fire_after);
+                    if let Some(timed_event) = local(timed_event) {
+                        self.event_queue.push(Reverse(timed_event));
+                    }
                 }
             }
         }
@@ -170,6 +191,7 @@ impl RunnerCore {
         source: usize,
         destination: Destination,
         message: MessagePtr,
+        local: &mut impl FnMut(TimedEvent) -> Option<TimedEvent>,
     ) {
         let mut enqueue = |source, target, message, fault: &FaultState| {
             if fault.is_link_broken(source, target) {
@@ -187,17 +209,18 @@ impl RunnerCore {
                 },
             ) {
                 NetworkPoll::Await(event) => {
-                    self.event_queue.push(Reverse(event));
-                    trace!("new event queue state:\n{:#?}", self.event_queue);
+                    if let Some(event) = local(event) {
+                        self.event_queue.push(Reverse(event));
+                    }
                 }
                 NetworkPoll::Ready(_) => unsafe { hint::unreachable_unchecked() },
             }
         };
         match destination {
-            Destination::Single(target) => enqueue(source, target, message, &mut self.fault),
+            Destination::Single(target) => enqueue(source, target, message, &self.fault),
             Destination::Set(set) => {
                 set.into_iter().for_each(|target| {
-                    enqueue(source, target, message.clone(), &mut self.fault);
+                    enqueue(source, target, message.clone(), &self.fault);
                 });
             }
             Destination::Other => {
@@ -206,26 +229,25 @@ impl RunnerCore {
                     .iter()
                     .filter(|pid| **pid != source)
                     .for_each(|target| {
-                        enqueue(source, *target, message.clone(), &mut self.fault);
+                        enqueue(source, *target, message.clone(), &self.fault);
                     });
             }
             Destination::Pool(pool) => {
                 self.topology.list_pool(pool).iter().for_each(|target| {
-                    enqueue(source, *target, message.clone(), &mut self.fault);
+                    enqueue(source, *target, message.clone(), &self.fault);
                 });
             }
         }
     }
 
-    fn resolve_timer_event(&mut self, now: Jiffies, pid: usize, id: usize, fire_after: Jiffies) {
-        self.event_queue.push(Reverse(TimedEvent {
+    fn resolve_timer_event(now: Jiffies, pid: usize, id: usize, fire_after: Jiffies) -> TimedEvent {
+        TimedEvent {
             invocation_time: now + fire_after,
             event: Event::Pid {
                 pid,
                 event: PidEvent::Timer { id },
             },
-        }));
-        trace!("new event queue state:\n{:#?}", self.event_queue);
+        }
     }
 
     pub(super) fn check_steps(&self) -> Option<CompleteStatus> {

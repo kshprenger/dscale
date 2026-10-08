@@ -21,7 +21,10 @@ use crate::{
     events::{Event, PidEvent, TimedEvent},
     process::{ProcessFactory, ProcessPtr},
     random::Seed,
-    runners::{CompleteStatus, core::RunnerCore},
+    runners::{
+        CompleteStatus,
+        core::{HandleOutcome, RunnerCore},
+    },
     services::{
         kv,
         process_access::{self, setup_process_access},
@@ -103,12 +106,18 @@ impl SeqRunner {
                 // Faults does not count in steps
             }
             Event::Pid { pid, event } => {
-                if let Some(ready) =
-                    self.core
-                        .handle_pid_event(timed_event.invocation_time, pid, event)
+                match self
+                    .core
+                    .handle_pid_event(timed_event.invocation_time, pid, event)
                 {
-                    self.execute(pid, ready);
-                    self.core.steps_made += 1;
+                    HandleOutcome::Ready(ready) => {
+                        self.execute(pid, ready);
+                        self.core.steps_made += 1;
+                    }
+                    HandleOutcome::Deferred(deferred) => {
+                        self.core.event_queue.push(Reverse(deferred))
+                    }
+                    HandleOutcome::Discarded => {}
                 }
             }
         }
@@ -132,7 +141,9 @@ impl SeqRunner {
             }
         }
         self.core
-            .resolve_events(now, pid, process_access::take_events());
+            .resolve_events(now, pid, process_access::take_events(), &mut |event| {
+                Some(event)
+            });
     }
 }
 
