@@ -2,6 +2,7 @@
 name = "examples"
 version = "0.1.0"
 edition = "2024"
+publish = false
 
 [dependencies]
-dscale = { path = "../dscale", features = ["mpi"] }
+dscale = { version = "0.8.0", path = "../dscale", features = ["mpi"] }
