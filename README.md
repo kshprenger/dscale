@@ -202,7 +202,7 @@ DScale output is controlled via the `RUST_LOG` environment variable.
 
 ## Examples
 
-You can find usage examples [here](https://codeberg.org/kshprenger/dscale/src/branch/master/examples)
+You can find usage examples [here](https://git.kshprenger.com/kshprenger/dscale/src/branch/master/examples)
 
 ## Paper
 
