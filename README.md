@@ -1,7 +1,7 @@
 # DScale
 
 [![Crates.io](https://img.shields.io/crates/v/dscale)](https://crates.io/crates/dscale)
-[![License](https://img.shields.io/badge/license-MIT-blue?)](LICENSE)
+[![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 [![Documentation](https://img.shields.io/docsrs/dscale)](https://docs.rs/dscale)
 
 A fast, deterministic simulation framework for testing and benchmarking distributed systems. It simulates network latency, bandwidth constraints, and process execution in an event-driven environment with support for both single-threaded and parallel execution modes.
@@ -77,7 +77,10 @@ fn main() {
             low: Jiffies(5),
             high: Jiffies(20),
         })
-        .vnic_bandwidth(BandwidthConfig::Bounded{inbound: 1000, outbound: 1000})
+        .default_bandwidth(BandwidthConfig::Bounded {
+            inbound: PerSecond::Mb(1),
+            outbound: PerSecond::Mb(1),
+        })
         .time_budget(Jiffies(1_000_000))
         .name("My simulation optional name")
         .seq_sched()
@@ -108,11 +111,14 @@ When is the parallel scheduler efficient?
 2. on_message/on_timer execution takes most of the simulation time
 3. Independent work inside on_message/on_timer handlers (not so much synchronization)
 
-#### Omtimizations
+Worker threads are pinned to distinct CPU cores when the platform supports thread
+affinity.
+
+#### Optimizations
 
 For faster simulations we advise you to use these settings in your `Cargo.toml`:
 
-```rust
+```toml
 [profile.release]
 lto = "fat"           # Link Time Optimization: enables cross-crate optimizations
 codegen-units = 1     # Reduces parallelism in code generation for better optimization
