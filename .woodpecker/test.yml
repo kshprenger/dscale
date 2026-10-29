@@ -12,6 +12,3 @@ steps:
     commands:
       - apk add make
       - make test
-    volumes:
-      - /woodpecker/cache/dscale/cargo:/woodpecker/cache/cargo
-      - /woodpecker/cache/dscale/target:/woodpecker/cache/target

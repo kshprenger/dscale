@@ -28,6 +28,7 @@
             gnumake
             pkg-config
             cacert
+            woodpecker-cli
           ];
 
           env = {
