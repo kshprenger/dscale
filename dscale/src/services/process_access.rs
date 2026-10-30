@@ -92,8 +92,10 @@ impl ProcessAccess {
     }
 
     fn choose_from_pool(&mut self, pool_name: &str) -> Pid {
-        let pool = super::topology::list_pool(pool_name);
-        self.random.choose_from_slice(&pool)
+        super::with_services(|services| {
+            self.random
+                .choose_from_slice(services.topology.list_pool(pool_name))
+        })
     }
 
     fn schedule_timer_after(&mut self, after: Jiffies) -> TimerId {
