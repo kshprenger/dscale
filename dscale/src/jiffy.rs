@@ -27,7 +27,7 @@ impl Add for Jiffies {
     type Output = Jiffies;
 
     fn add(self, rhs: Self) -> Self::Output {
-        Jiffies(self.0 + rhs.0)
+        Jiffies(self.0.checked_add(rhs.0).expect("simulation time overflow"))
     }
 }
 

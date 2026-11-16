@@ -1,0 +1,247 @@
+import csv
+import hashlib
+import itertools
+import os
+import re
+import subprocess as sp
+import tempfile
+import time
+from pathlib import Path
+
+home = Path.cwd()
+job = os.environ["SLURM_JOB_ID"]
+results = home / ("job-" + job)
+results.mkdir()
+variants = ["fast", "async", "current"]
+workloads = ["ring", "send_other", "send_other_par"]
+
+
+def run(args, **kw):
+    return sp.run(args, check=True, **kw)
+
+
+def digest(p):
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+with tempfile.TemporaryDirectory(prefix="dscale-" + job + "-", dir="/tmp") as tmp:
+    root = Path(tmp)
+    os.environ.update(
+        CARGO_HOME=str(root / "cargo"),
+        RUSTUP_HOME=str(root / "rustup"),
+        RUST_LOG="off",
+        CARGO_BUILD_JOBS="6",
+        PATH=str(root / "cargo/bin") + ":" + os.environ["PATH"],
+    )
+    bootstrap = root / "rustup-init"
+    url = (
+        "https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init"
+    )
+    curl = [
+        "curl",
+        "-fsSL",
+        "--retry",
+        "2",
+        "--max-time",
+        "100",
+        "--proto",
+        "=https",
+        "--tlsv1.2",
+    ]
+    run([*curl, url, "-o", bootstrap])
+    expected = sp.check_output([*curl, url + ".sha256"], text=True).split()[0]
+    if digest(bootstrap) != expected:
+        raise ValueError("rustup-init checksum mismatch")
+    bootstrap.chmod(0o700)
+    run(
+        [
+            bootstrap,
+            "-y",
+            "--no-modify-path",
+            "--profile",
+            "minimal",
+            "--default-toolchain",
+            "1.99.1",
+        ]
+    )
+    with (results / "environment.txt").open("w") as f:
+        print(
+            "job:",
+            job,
+            "hostname:",
+            os.uname().nodename,
+            "bootstrap-sha256:",
+            expected,
+            "affinity:",
+            sorted(os.sched_getaffinity(0)),
+            file=f,
+            flush=True,
+        )
+        for cmd in [
+            ["date", "-Is"],
+            ["uname", "-a"],
+            ["lscpu"],
+            ["uptime"],
+            ["rustc", "-vV"],
+            ["cargo", "-V"],
+            ["scontrol", "show", "job", job],
+        ]:
+            run(cmd, stdout=f)
+    with (results / "sha256.txt").open("w") as hashes:
+        for variant in variants:
+            src = root / variant
+            src.mkdir()
+            archive = home / (variant + ".tar.gz")
+            run(["tar", "-xzf", archive, "-C", src])
+            for p in [
+                archive,
+                src / "Cargo.toml",
+                src / "Cargo.lock",
+                src / "examples/src/bin/ring.rs",
+                src / "examples/src/bin/send_other.rs",
+            ]:
+                print(variant, digest(p), p.name, file=hashes)
+            driver = (src / "examples/src/bin/send_other.rs").read_text()
+            assert driver.count(".seq_sched()") == 1
+            (src / "examples/src/bin/send_other_par.rs").write_text(
+                driver.replace(".seq_sched()", ".par_sched(ThreadNumber::Specific(2))")
+            )
+            with (results / (variant + "-build.log")).open("w") as log:
+                run(
+                    [
+                        "cargo",
+                        "build",
+                        "--locked",
+                        "--release",
+                        *[a for w in workloads for a in ["--bin", w]],
+                    ],
+                    cwd=src,
+                    stdout=log,
+                    stderr=sp.STDOUT,
+                )
+            for w in workloads:
+                print(variant, digest(src / "target/release" / w), w, file=hashes)
+            print("built", variant, flush=True)
+    allowed = sorted(os.sched_getaffinity(0))
+    cores = {}
+    for cpu in allowed:
+        topology = Path("/sys/devices/system/cpu/cpu" + str(cpu) + "/topology")
+        cores.setdefault(
+            tuple(
+                (topology / k).read_text().strip()
+                for k in ["physical_package_id", "core_id"]
+            ),
+            cpu,
+        )
+    cpus = list(cores.values())
+    assert len(cpus) >= 3
+    with (
+        (results / "samples.csv").open("w", newline="") as f,
+        (results / "raw.txt").open("w") as raw,
+    ):
+        out = csv.writer(f)
+        out.writerow(
+            [
+                "workload",
+                "round",
+                "position",
+                "variant",
+                "affinity",
+                "wall_ns",
+                "count",
+                "per_second",
+            ]
+        )
+        f.flush()
+
+        def sample(w, v, round_, position):
+            affinity = cpus[:3] if w.endswith("_par") else cpus[:1]
+            os.sched_setaffinity(0, affinity)
+            count = (
+                1 if w == "ring" or round_ < 0 else (8 if w.endswith("_par") else 60)
+            )
+            exe = root / v / "target/release" / w
+            start = time.perf_counter_ns()
+            for i in range(count):
+                p = sp.run(
+                    [exe], stdout=sp.PIPE, stderr=sp.STDOUT, text=True, timeout=35
+                )
+                if p.returncode:
+                    raise RuntimeError((w, v, p.returncode, p.stdout))
+            elapsed = time.perf_counter_ns() - start
+            if w == "ring":
+                events = int(re.search(r"Passes: (\d+)", p.stdout)[1])
+                assert events == 18180488
+                speed = float(re.search(r"steps/sec ([\d.]+)", p.stdout)[1])
+                print(v, round_, p.stdout, file=raw, flush=True)
+            else:
+                events = 9900 * count
+                speed = events * 1e9 / elapsed
+            out.writerow(
+                [
+                    w,
+                    round_,
+                    position,
+                    v,
+                    ":".join(map(str, affinity)),
+                    elapsed,
+                    events,
+                    speed,
+                ]
+            )
+            f.flush()
+
+        orders = list(itertools.permutations(variants))
+        for w in workloads:
+            for pos, v in enumerate(variants):
+                sample(w, v, -1, pos)
+            for r, order in enumerate(orders):
+                for pos, v in enumerate(order):
+                    sample(w, v, r, pos)
+            print("timed", w, flush=True)
+    os.sched_setaffinity(0, allowed)
+    with (results / "environment.txt").open("a") as f:
+        print("After timing:", file=f, flush=True)
+        run(["uptime"], stdout=f)
+    src = root / "current"
+    (src / "examples/src/bin/send_other_par.rs").unlink()
+    commands = {
+        "test": ["cargo", "test", "--locked", "--workspace", "--all-features"],
+        "check": [
+            "cargo",
+            "check",
+            "--locked",
+            "--workspace",
+            "--all-targets",
+            "--all-features",
+        ],
+    }
+    commands.update(
+        {
+            w: ["cargo", "run", "--locked", "--bin", w]
+            for w in [
+                "bandwidth",
+                "broadcast",
+                "multidc_pingpong",
+                "partial_steps",
+                "partial_subbudget",
+                "steps_count",
+                "timers",
+                "fault_break_link",
+                "fault_isolate",
+                "send_other",
+                "async_echo",
+            ]
+        }
+    )
+    with (results / "validation.csv").open("w") as f:
+        for name, cmd in commands.items():
+            with (results / (name + ".log")).open("w") as log:
+                try:
+                    rc = sp.run(
+                        cmd, cwd=src, stdout=log, stderr=sp.STDOUT, timeout=160
+                    ).returncode
+                except sp.TimeoutExpired:
+                    rc = 124
+            print(name, rc, sep=",", file=f, flush=True)
+            print(name, rc, flush=True)

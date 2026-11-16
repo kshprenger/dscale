@@ -1,0 +1,40 @@
+cargo run --release --bin ring
+warning: unused import: `RefCell`
+ --> dscale/src/runtime/mod.rs:5:18
+  |
+5 |     cell::{Cell, RefCell},
+  |                  ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `consumer` is never read
+  --> dscale/src/runtime/mod.rs:41:9
+   |
+40 | pub(crate) struct WaitSummary {
+   |                   ----------- field in this struct
+41 |     pub consumer: Option<ConsumerKind>,
+   |         ^^^^^^^^
+   |
+   = note: `WaitSummary` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `waits`, `terminated`, and `self_wake` are never read
+  --> dscale/src/runtime/mod.rs:49:9
+   |
+46 | pub(crate) struct PollOutcome<E = CompactEventBatch> {
+   |                   ----------- fields in this struct
+...
+49 |     pub waits: WaitSummary,
+   |         ^^^^^
+50 |     pub terminated: bool,
+   |         ^^^^^^^^^^
+51 |     pub self_wake: bool,
+   |         ^^^^^^^^^
+   |
+   = note: `PollOutcome` has a derived impl for the trait `Debug`, but this is intentionally ignored during dead code analysis
+
+warning: `dscale` (lib) generated 3 warnings (run `cargo fix --lib -p dscale` to apply 1 suggestion)
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.02s
+     Running `target/release/ring`
+Elapsed: 718.718666ms. Passes: 18180488
+DScale sequential performance: steps/sec 25295694.77

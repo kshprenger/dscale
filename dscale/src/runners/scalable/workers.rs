@@ -14,22 +14,19 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+use crate::runtime::{ExecutorState, InputBatch, ProcessSlot, WakeBatch};
 use crate::{
     Pid,
-    events::PidEvent,
-    process::{ProcessFactory, ProcessPtr},
+    process::ProcessFactory,
     random::Seed,
     runners::scalable::{
         task::{TaskId, TaskResult},
         thread_number::ThreadNumber,
     },
-    services::{
-        self, Services, kv,
-        process_access::{self, setup_process_access},
-        setup_services,
-    },
+    services::{self, Services, kv, setup_services},
 };
 use std::{
+    rc::Rc,
     sync::{
         Arc,
         mpsc::{self, Receiver, RecvError, SyncSender},
@@ -37,10 +34,13 @@ use std::{
     thread::{self, JoinHandle},
 };
 
+type WorkerOutput = Result<TaskResult, Box<dyn std::any::Any + Send>>;
+
 struct WorkItem {
     pub task_id: TaskId,
     pub pidx: usize,
-    pub event: PidEvent,
+    pub inputs: InputBatch,
+    pub wakes: WakeBatch,
 }
 
 struct ThreadHandle {
@@ -51,13 +51,13 @@ struct ThreadHandle {
 struct WorkerSetup {
     services: Arc<Services>,
     per_thread: Vec<Vec<(usize, ProcessFactory)>>,
-    result_tx: SyncSender<TaskResult>,
+    result_tx: SyncSender<WorkerOutput>,
     seed: Seed,
 }
 
 pub(crate) struct Workers {
     threads: Vec<ThreadHandle>,
-    rx: Receiver<TaskResult>,
+    rx: Receiver<WorkerOutput>,
     setup: Option<WorkerSetup>,
     num_procs: usize,
 }
@@ -73,7 +73,7 @@ impl Workers {
         let k_threads: usize = threads.into();
 
         let (result_tx, result_rx) =
-            mpsc::sync_channel::<TaskResult>((4 * num_procs).next_power_of_two());
+            mpsc::sync_channel::<WorkerOutput>((4 * num_procs).next_power_of_two());
 
         let mut per_thread: Vec<Vec<(usize, ProcessFactory)>> =
             (0..k_threads).map(|_| Vec::new()).collect();
@@ -118,58 +118,80 @@ impl Workers {
                 let services_clone = services.clone();
                 let core = core_ids.as_ref().map(|ids| ids[idx % ids.len()]);
                 let join = thread::spawn(move || {
-                    if let Some(core) = core {
-                        if core_affinity::set_for_current(core) {
-                            log::info!("Pinned worker {idx} to core {}", core.id);
-                        } else {
-                            log::debug!("Could not pin worker {idx} to core {}", core.id);
+                    let failure_tx = result_tx.clone();
+                    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        if let Some(core) = core {
+                            if core_affinity::set_for_current(core) {
+                                log::info!("Pinned worker {idx} to core {}", core.id);
+                            } else {
+                                log::debug!("Could not pin worker {idx} to core {}", core.id);
+                            }
                         }
+                        setup_services(services_clone.clone());
+                        let executor = Rc::new(ExecutorState::new(services_clone, seed));
+                        let owned_procs: Vec<(usize, ProcessSlot)> = owned_factories
+                            .into_iter()
+                            .map(|(pid, factory)| {
+                                kv::set_seed(pid, seed + pid as u64); // Change seed a little bit and prevent resonance
+                                (
+                                    pid,
+                                    ProcessSlot::new(
+                                        pid,
+                                        seed + pid as u64,
+                                        executor.clone(),
+                                        factory,
+                                    ),
+                                )
+                            })
+                            .collect();
+                        ready_tx
+                            .send(())
+                            .expect("coordinator disconnected during worker initialization");
+                        drop(ready_tx);
+                        Self::do_work(work_rx, owned_procs, result_tx)
+                    }));
+                    if let Err(payload) = result {
+                        let _ = failure_tx.send(Err(payload));
+                        services::reset();
                     }
-                    setup_services(services_clone);
-                    setup_process_access(seed, Some(result_tx));
-                    let owned_procs: Vec<(usize, ProcessPtr)> = owned_factories
-                        .into_iter()
-                        .map(|(pid, factory)| {
-                            process_access::prepare_pid(pid);
-                            kv::set_seed(pid, seed + pid as u64); // Change seed a little bit and prevent resonance
-                            (pid, factory())
-                        })
-                        .collect();
-                    ready_tx
-                        .send(())
-                        .expect("coordinator disconnected during worker initialization");
-                    drop(ready_tx);
-                    Self::do_work(work_rx, owned_procs)
                 });
                 ThreadHandle { join, tx: work_tx }
             })
             .collect();
         drop(ready_tx);
         for _ in &self.threads {
-            ready_rx
-                .recv()
-                .expect("worker thread exited during initialization");
+            if ready_rx.recv().is_err() {
+                match self.rx.recv() {
+                    Ok(Err(payload)) => std::panic::resume_unwind(payload),
+                    _ => panic!("worker thread exited during initialization"),
+                }
+            }
         }
     }
 
-    fn do_work(work_rx: Receiver<WorkItem>, mut procs: Vec<(usize, ProcessPtr)>) {
+    fn do_work(
+        work_rx: Receiver<WorkItem>,
+        mut procs: Vec<(usize, ProcessSlot)>,
+        result_tx: SyncSender<WorkerOutput>,
+    ) {
         while let Ok(WorkItem {
             task_id,
             pidx,
-            event,
+            inputs,
+            wakes,
         }) = work_rx.recv()
         {
             let (pid, ref mut proc) = procs[pidx];
-            process_access::prepare_task(task_id, pid);
-            match event {
-                PidEvent::Start => proc.on_start(),
-                PidEvent::Message {
-                    source, message, ..
-                } => proc.on_message(source, message),
-                PidEvent::Timer { id, .. } => proc.on_timer(id),
-            }
-            process_access::notify_coordinator();
+            let outcome = proc.poll_once(task_id.0, inputs, wakes);
+            result_tx
+                .send(Ok(TaskResult {
+                    id: task_id,
+                    pid,
+                    outcome,
+                }))
+                .expect("coordinator disconnected");
         }
+        drop(procs);
         services::reset();
     }
 
@@ -177,7 +199,13 @@ impl Workers {
         self.num_procs
     }
 
-    pub(crate) fn spawn_event(&self, task_id: TaskId, pid: Pid, event: PidEvent) {
+    pub(crate) fn spawn_poll(
+        &self,
+        task_id: TaskId,
+        pid: Pid,
+        inputs: InputBatch,
+        wakes: WakeBatch,
+    ) {
         let k_threads = self.threads.len();
 
         let thread_idx = pid % k_threads;
@@ -188,17 +216,25 @@ impl Workers {
             .send(WorkItem {
                 task_id,
                 pidx,
-                event,
+                inputs,
+                wakes,
             })
             .expect("worker thread has exited unexpectedly");
     }
 
+    fn unwrap_output(output: WorkerOutput) -> TaskResult {
+        match output {
+            Ok(result) => result,
+            Err(payload) => std::panic::resume_unwind(payload),
+        }
+    }
+
     pub(crate) fn try_next_result(&self) -> Option<TaskResult> {
-        self.rx.try_recv().ok()
+        self.rx.try_recv().ok().map(Self::unwrap_output)
     }
 
     pub(crate) fn next_result(&self) -> Result<TaskResult, RecvError> {
-        self.rx.recv()
+        self.rx.recv().map(Self::unwrap_output)
     }
 }
 
@@ -222,8 +258,8 @@ impl Drop for Workers {
 #[cfg(test)]
 mod tests {
     use crate::{
-        Jiffies, LatencyDistribution, MessagePtr, Pid, Process, Seed, SimulationBuilder,
-        Runner, ThreadNumber, TimerId, pid, services::kv,
+        Jiffies, LatencyDistribution, MessagePtr, Pid, Process, ProcessContext, ProcessEvent,
+        Runner, Seed, SimulationBuilder, ThreadNumber, TimerId, services::kv,
     };
 
     const CONFIG: &str = "parallel_default_config";
@@ -247,17 +283,28 @@ mod tests {
         }
     }
 
-    impl Process for ReadsKvFromDefault {
-        fn on_start(&mut self) {
-            assert_eq!(kv::get::<usize>(INITIALIZED), PROCESS_COUNT);
-            kv::modify::<Vec<(Pid, usize, Seed)>>(OBSERVED, |observed| {
-                observed.push((pid(), self.config, self.seed));
+    impl ReadsKvFromDefault {
+        fn start(&mut self, ctx: &ProcessContext) {
+            assert_eq!(ctx.kv_get::<usize>(INITIALIZED), PROCESS_COUNT);
+            ctx.kv_modify::<Vec<(Pid, usize, Seed)>>(OBSERVED, |observed| {
+                observed.push((ctx.pid(), self.config, self.seed));
             });
         }
 
-        fn on_message(&mut self, _from: Pid, _message: MessagePtr) {}
+        fn message(&mut self, _ctx: &ProcessContext, _from: Pid, _message: MessagePtr) {}
 
-        fn on_timer(&mut self, _id: TimerId) {}
+        fn timer(&mut self, _ctx: &ProcessContext, _id: TimerId) {}
+    }
+    impl Process for ReadsKvFromDefault {
+        async fn run(mut self, ctx: ProcessContext) {
+            self.start(&ctx);
+            loop {
+                match ctx.next_event().await {
+                    ProcessEvent::Message { from, message } => self.message(&ctx, from, message),
+                    ProcessEvent::Timer { id } => self.timer(&ctx, id),
+                }
+            }
+        }
     }
 
     fn build_parallel_simulation() -> Runner {

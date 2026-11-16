@@ -55,7 +55,7 @@ type Shard = RwLock<HashMap<String, AnyAllocated, FxBuildHasher>>;
 type FastKV = [Shard; 128];
 
 pub(crate) struct Services {
-    topology: Arc<Topology>,
+    pub(crate) topology: Arc<Topology>,
     tso: AtomicUsize,
     kv: FastKV,
 }

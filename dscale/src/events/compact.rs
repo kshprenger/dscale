@@ -14,6 +14,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+pub(crate) type CompactEventBatch = smallvec::SmallVec<[CompactEvent; 2]>;
+
 use crate::{Jiffies, MessagePtr, TimerId, events::destination::Destination};
 
 // Produced by processes

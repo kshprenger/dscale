@@ -1,0 +1,24 @@
+   Compiling shlex v1.3.0
+   Compiling find-msvc-tools v0.1.9
+   Compiling autocfg v1.5.1
+   Compiling libc v0.2.189
+   Compiling libm v0.2.16
+   Compiling jiff-core v0.1.0
+   Compiling cc v1.2.62
+   Compiling log v0.4.35
+   Compiling num-traits v0.2.19
+   Compiling rand_core v0.10.1
+   Compiling rand v0.10.4
+   Compiling env_filter v2.0.0
+   Compiling jiff v0.2.35
+   Compiling rustc-hash v2.1.3
+   Compiling num_cpus v1.17.0
+   Compiling libmimalloc-sys v0.1.49
+   Compiling core_affinity v0.8.3
+   Compiling smallvec v1.15.1
+   Compiling rand_distr v0.6.0
+   Compiling mimalloc v0.1.52
+   Compiling env_logger v0.11.11
+   Compiling dscale v0.8.1 (/tmp/dscale-3986-1wgvmnm3/async/dscale)
+   Compiling examples v0.1.0 (/tmp/dscale-3986-1wgvmnm3/async/examples)
+    Finished `release` profile [optimized + debuginfo] target(s) in 9.82s

@@ -1,0 +1,41 @@
+cargo run --release --bin ring
+warning: field `consumer` is never read
+  --> dscale/src/runtime/mod.rs:40:9
+   |
+39 | pub(crate) struct WaitSummary {
+   |                   ----------- field in this struct
+40 |     pub consumer: Option<ConsumerKind>,
+   |         ^^^^^^^^
+   |
+   = note: `WaitSummary` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `waits`, `terminated`, and `self_wake` are never read
+  --> dscale/src/runtime/mod.rs:48:9
+   |
+45 | pub(crate) struct PollOutcome<E = CompactEventBatch> {
+   |                   ----------- fields in this struct
+...
+48 |     pub waits: WaitSummary,
+   |         ^^^^^
+49 |     pub terminated: bool,
+   |         ^^^^^^^^^^
+50 |     pub self_wake: bool,
+   |         ^^^^^^^^^
+   |
+   = note: `PollOutcome` has a derived impl for the trait `Debug`, but this is intentionally ignored during dead code analysis
+
+warning: method `executor` is never used
+   --> dscale/src/runtime/context.rs:266:19
+    |
+256 | impl ProcessContext {
+    | ------------------- method in this implementation
+...
+266 |     pub(super) fn executor(&self) -> &ExecutorState { self.handle.executor() }
+    |                   ^^^^^^^^
+
+warning: `dscale` (lib) generated 3 warnings
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.02s
+     Running `target/release/ring`
+Elapsed: 546.13775ms. Passes: 18180488
+DScale sequential performance: steps/sec 33289198.56

@@ -1,0 +1,4 @@
+cargo check --workspace --all-targets --all-features
+    Checking dscale v0.8.0 (/Users/kshprenger/dev/dscale/dscale)
+    Checking examples v0.1.0 (/Users/kshprenger/dev/dscale/examples)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.16s

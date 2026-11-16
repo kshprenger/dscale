@@ -1,4 +1,4 @@
-use dscale::{services::kv, *};
+use dscale::*;
 
 #[derive(Debug)]
 pub struct BroadcastMessage {
@@ -10,25 +10,36 @@ impl Message for BroadcastMessage {}
 #[derive(Default)]
 pub struct BroadcastProcess {}
 
-impl Process for BroadcastProcess {
-    fn on_start(&mut self) {
-        if pid() == 0 {
-            schedule_timer_after(Jiffies(100));
+impl BroadcastProcess {
+    fn start(&mut self, ctx: &ProcessContext) {
+        if ctx.pid() == 0 {
+            ctx.schedule_timer_after(Jiffies(100));
         }
     }
 
-    fn on_message(&mut self, from: Pid, message: MessagePtr) {
+    fn message(&mut self, ctx: &ProcessContext, from: Pid, message: MessagePtr) {
         let msg = message.as_type::<BroadcastMessage>();
         dscale_debug!("Received broadcast from {}: data={}", from, msg.data);
 
         assert_eq!(msg.data, 42);
 
-        kv::modify::<usize>("broadcast_received", |x| *x += 1);
+        ctx.kv_modify::<usize>("broadcast_received", |x| *x += 1);
     }
 
-    fn on_timer(&mut self, _id: TimerId) {
+    fn timer(&mut self, ctx: &ProcessContext, _id: TimerId) {
         dscale_debug!("Broadcasting value 42");
-        broadcast(BroadcastMessage { data: 42 });
-        schedule_timer_after(Jiffies(100));
+        ctx.broadcast(BroadcastMessage { data: 42 });
+        ctx.schedule_timer_after(Jiffies(100));
+    }
+}
+impl Process for BroadcastProcess {
+    async fn run(mut self, ctx: ProcessContext) {
+        self.start(&ctx);
+        loop {
+            match ctx.next_event().await {
+                ProcessEvent::Message { from, message } => self.message(&ctx, from, message),
+                ProcessEvent::Timer { id } => self.timer(&ctx, id),
+            }
+        }
     }
 }

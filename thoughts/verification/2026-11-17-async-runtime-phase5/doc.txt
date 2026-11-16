@@ -1,0 +1,4 @@
+ Documenting dscale v0.8.0 (/Users/kshprenger/dev/dscale/dscale)
+ Documenting examples v0.1.0 (/Users/kshprenger/dev/dscale/examples)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.26s
+   Generated /Users/kshprenger/dev/dscale/target/doc/dscale/index.html and 15 other files

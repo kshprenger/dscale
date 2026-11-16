@@ -1,4 +1,4 @@
-use dscale::{services::kv, *};
+use dscale::*;
 
 use crate::SOME_POOL;
 
@@ -13,23 +13,21 @@ pub struct Ring {
 }
 
 impl Process for Ring {
-    fn on_start(&mut self) {
-        self.ring_size = list_pool(SOME_POOL).len();
-        if pid() == 0 {
-            self.pass_next();
+    async fn run(mut self, ctx: ProcessContext) {
+        self.ring_size = ctx.list_pool(SOME_POOL).len();
+        if ctx.pid() == 0 {
+            self.pass_next(&ctx);
+        }
+        loop {
+            let (_from, _message) = ctx.recv().await;
+            self.pass_next(&ctx);
         }
     }
-
-    fn on_message(&mut self, _from: Pid, _message: MessagePtr) {
-        self.pass_next();
-    }
-
-    fn on_timer(&mut self, _id: TimerId) {}
 }
 
 impl Ring {
-    fn pass_next(&self) {
-        kv::modify::<usize>("passes", |p| *p += 1);
-        send((pid() + 1) % self.ring_size, RingMessage {});
+    fn pass_next(&self, ctx: &ProcessContext) {
+        ctx.kv_modify::<usize>("passes", |p| *p += 1);
+        ctx.send((ctx.pid() + 1) % self.ring_size, RingMessage {});
     }
 }

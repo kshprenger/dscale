@@ -1,0 +1,51 @@
+Mon Nov 16 12:46:11 UTC 2026
+rustc 1.99.1 (58cf8f9c3 2026-10-13) (built from a source tarball)
+binary: rustc
+commit-hash: 58cf8f9c35b355199727627d07ae34a4e2846d67
+commit-date: 2026-10-13
+host: aarch64-apple-darwin
+release: 1.99.1
+LLVM version: 23.1.3
+cargo 1.99.0 (5f94df478 2026-08-27)
+release: 1.99.0
+commit-hash: 5f94df4789f005f9a352888e8355ffc645b7ed0e
+commit-date: 2026-08-27
+host: aarch64-apple-darwin
+libgit2: 1.9.7 (sys:0.21.0 system)
+libcurl: 8.23.0 (sys:0.4.90+curl-8.21.0 system ssl:OpenSSL/3.5.9)
+os: Mac OS 27.2.1 [64-bit]
+/nix/store/h35x7ybiw8jnbvsab9w6ibnwi2q5xh24-rustc-wrapper-1.99.1/bin/rustc
+/nix/store/pbzrwqjzlp20f7ikk5l16zsz7041f5lp-cargo-1.99.1/bin/cargo
+/nix/store/n6xg63cj0xxkkfa6rzg7h46r0grjwirp-gnumake-4.4.1/bin/make
+Darwin kshprenger-laptop.local 27.2.0 Darwin Kernel Version 27.2.0: Wed Oct 14 23:43:44 PDT 2026; root:xnu-13432.41.4~25/RELEASE_ARM64_T8122 arm64 arm Darwin
+ProductName:		macOS
+ProductVersion:		27.2.1
+BuildVersion:		26B131
+Apple M3
+8
+25769803776
+NIX_BUILD_CORES=8
+NIX_BINTOOLS_WRAPPER_TARGET_HOST_arm64_apple_darwin=1
+MACOSX_DEPLOYMENT_TARGET=14.0
+NIX_PROFILES=/nix/var/nix/profiles/default /run/current-system/sw /etc/profiles/per-user/kshprenger /Users/kshprenger/.nix-profile
+SDKROOT=/nix/store/svkkgla6ini4hg035ka7wb8idm301r1i-apple-sdk-14.4/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk
+NIX_ENFORCE_NO_NATIVE=1
+NIX_PATH=nixpkgs=flake:nixpkgs
+NIX_CC_WRAPPER_TARGET_HOST_arm64_apple_darwin=1
+NIX_APPLE_SDK_VERSION=140400
+NIX_BINTOOLS=/nix/store/4sza0vqq5pq5s91vkqlk21hq040rmrs9-cctools-binutils-darwin-wrapper-1010.6
+NIX_DONT_SET_RPATH=1
+NIX_SSL_CERT_FILE=/nix/store/49s6yz6m6c4b8nnx9d129jpsk8q6zpkl-nss-cacert-3.131.1/etc/ssl/certs/ca-bundle.crt
+NIX_PKG_CONFIG_WRAPPER_TARGET_HOST_arm64_apple_darwin=1
+NIX_STORE=/nix/store
+RUST_SRC_PATH=/nix/store/ij1m62gcz76f5sn4pb5fp25bm3551lzw-rust-lib-src
+NIX_USER_PROFILE_DIR=/nix/var/nix/profiles/per-user/kshprenger
+NIX_DONT_SET_RPATH_FOR_BUILD=1
+NIX_NO_SELF_RPATH=1
+NIX_BUILD_TOP=/private/tmp/nix-shell-49312-69317497
+NIX_CFLAGS_COMPILE= -frandom-seed=j282kw5lgk -isystem /nix/store/306s97mvw5slpgg7hnb26xy37dhy4xk0-gnumake-4.4.1/include -fmacro-prefix-map=/nix/store/306s97mvw5slpgg7hnb26xy37dhy4xk0-gnumake-4.4.1=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-gnumake-4.4.1 -isystem /nix/store/x1x1gm4vkysqvi93wndbzskipgqy0nc0-libcxx-21.1.6+apple-sdk-26.5/include -fmacro-prefix-map=/nix/store/x1x1gm4vkysqvi93wndbzskipgqy0nc0-libcxx-21.1.6+apple-sdk-26.5=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-libcxx-21.1.6+apple-sdk-26.5 -isystem /nix/store/4bi4z2fpwbp8yhx2sqghmf8iskrsh9fq-compiler-rt-libc-21.1.8-dev/include -fmacro-prefix-map=/nix/store/4bi4z2fpwbp8yhx2sqghmf8iskrsh9fq-compiler-rt-libc-21.1.8-dev=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-compiler-rt-libc-21.1.8-dev -isystem /nix/store/2qdvsdwv916cnkzilrdx479d13ipfccd-libiconv-115.100.1-dev/include -fmacro-prefix-map=/nix/store/2qdvsdwv916cnkzilrdx479d13ipfccd-libiconv-115.100.1-dev=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-libiconv-115.100.1-dev -isystem /nix/store/hinisg78q3l0jscpn7mpm5zbn17fnxqg-libresolv-96-dev/include -fmacro-prefix-map=/nix/store/hinisg78q3l0jscpn7mpm5zbn17fnxqg-libresolv-96-dev=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-libresolv-96-dev -isystem /nix/store/r7k5j80fmj2s86vifq147qwxczfs057h-libsbuf-14.1.0-dev/include -fmacro-prefix-map=/nix/store/r7k5j80fmj2s86vifq147qwxczfs057h-libsbuf-14.1.0-dev=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-libsbuf-14.1.0-dev -isystem /nix/store/306s97mvw5slpgg7hnb26xy37dhy4xk0-gnumake-4.4.1/include -fmacro-prefix-map=/nix/store/306s97mvw5slpgg7hnb26xy37dhy4xk0-gnumake-4.4.1=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-gnumake-4.4.1 -isystem /nix/store/x1x1gm4vkysqvi93wndbzskipgqy0nc0-libcxx-21.1.6+apple-sdk-26.5/include -fmacro-prefix-map=/nix/store/x1x1gm4vkysqvi93wndbzskipgqy0nc0-libcxx-21.1.6+apple-sdk-26.5=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-libcxx-21.1.6+apple-sdk-26.5 -isystem /nix/store/4bi4z2fpwbp8yhx2sqghmf8iskrsh9fq-compiler-rt-libc-21.1.8-dev/include -fmacro-prefix-map=/nix/store/4bi4z2fpwbp8yhx2sqghmf8iskrsh9fq-compiler-rt-libc-21.1.8-dev=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-compiler-rt-libc-21.1.8-dev -isystem /nix/store/2qdvsdwv916cnkzilrdx479d13ipfccd-libiconv-115.100.1-dev/include -fmacro-prefix-map=/nix/store/2qdvsdwv916cnkzilrdx479d13ipfccd-libiconv-115.100.1-dev=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-libiconv-115.100.1-dev -isystem /nix/store/hinisg78q3l0jscpn7mpm5zbn17fnxqg-libresolv-96-dev/include -fmacro-prefix-map=/nix/store/hinisg78q3l0jscpn7mpm5zbn17fnxqg-libresolv-96-dev=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-libresolv-96-dev -isystem /nix/store/r7k5j80fmj2s86vifq147qwxczfs057h-libsbuf-14.1.0-dev/include -fmacro-prefix-map=/nix/store/r7k5j80fmj2s86vifq147qwxczfs057h-libsbuf-14.1.0-dev=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-libsbuf-14.1.0-dev -frandom-seed=bkg986znw1 -isystem /nix/store/2fyr30b4p3j8i79nlg8qlwy2vnw2qvg9-libcxx-22.1.6+apple-sdk-27.0/include -fmacro-prefix-map=/nix/store/2fyr30b4p3j8i79nlg8qlwy2vnw2qvg9-libcxx-22.1.6+apple-sdk-27.0=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-libcxx-22.1.6+apple-sdk-27.0 -isystem /nix/store/gsd9wm9ff4wkj8qfrcddhi5n8sv6d154-compiler-rt-libc-21.1.8-dev/include -fmacro-prefix-map=/nix/store/gsd9wm9ff4wkj8qfrcddhi5n8sv6d154-compiler-rt-libc-21.1.8-dev=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-compiler-rt-libc-21.1.8-dev -isystem /nix/store/n6xg63cj0xxkkfa6rzg7h46r0grjwirp-gnumake-4.4.1/include -fmacro-prefix-map=/nix/store/n6xg63cj0xxkkfa6rzg7h46r0grjwirp-gnumake-4.4.1=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-gnumake-4.4.1 -isystem /nix/store/4j50cwvkcdk598l61bdawh3agkmb7h75-libiconv-115.100.1-dev/include -fmacro-prefix-map=/nix/store/4j50cwvkcdk598l61bdawh3agkmb7h75-libiconv-115.100.1-dev=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-libiconv-115.100.1-dev -isystem /nix/store/z24d32z24j8bg08ajaj8m3374cma173k-libresolv-96-dev/include -fmacro-prefix-map=/nix/store/z24d32z24j8bg08ajaj8m3374cma173k-libresolv-96-dev=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-libresolv-96-dev -isystem /nix/store/y20zfhvjnf57xrhnmssnjg7j4kj1m8aw-libsbuf-14.1.0-dev/include -fmacro-prefix-map=/nix/store/y20zfhvjnf57xrhnmssnjg7j4kj1m8aw-libsbuf-14.1.0-dev=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-libsbuf-14.1.0-dev -isystem /nix/store/2fyr30b4p3j8i79nlg8qlwy2vnw2qvg9-libcxx-22.1.6+apple-sdk-27.0/include -fmacro-prefix-map=/nix/store/2fyr30b4p3j8i79nlg8qlwy2vnw2qvg9-libcxx-22.1.6+apple-sdk-27.0=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-libcxx-22.1.6+apple-sdk-27.0 -isystem /nix/store/gsd9wm9ff4wkj8qfrcddhi5n8sv6d154-compiler-rt-libc-21.1.8-dev/include -fmacro-prefix-map=/nix/store/gsd9wm9ff4wkj8qfrcddhi5n8sv6d154-compiler-rt-libc-21.1.8-dev=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-compiler-rt-libc-21.1.8-dev -isystem /nix/store/n6xg63cj0xxkkfa6rzg7h46r0grjwirp-gnumake-4.4.1/include -fmacro-prefix-map=/nix/store/n6xg63cj0xxkkfa6rzg7h46r0grjwirp-gnumake-4.4.1=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-gnumake-4.4.1 -isystem /nix/store/4j50cwvkcdk598l61bdawh3agkmb7h75-libiconv-115.100.1-dev/include -fmacro-prefix-map=/nix/store/4j50cwvkcdk598l61bdawh3agkmb7h75-libiconv-115.100.1-dev=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-libiconv-115.100.1-dev -isystem /nix/store/z24d32z24j8bg08ajaj8m3374cma173k-libresolv-96-dev/include -fmacro-prefix-map=/nix/store/z24d32z24j8bg08ajaj8m3374cma173k-libresolv-96-dev=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-libresolv-96-dev -isystem /nix/store/y20zfhvjnf57xrhnmssnjg7j4kj1m8aw-libsbuf-14.1.0-dev/include -fmacro-prefix-map=/nix/store/y20zfhvjnf57xrhnmssnjg7j4kj1m8aw-libsbuf-14.1.0-dev=/nix/store/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-libsbuf-14.1.0-dev
+NIX_IGNORE_LD_THROUGH_GCC=1
+CC=clang
+NIX_CC=/nix/store/g8ygy4cj8gizpf47cpycr64fpkimchc8-clang-wrapper-21.1.8
+NIX_HARDENING_ENABLE=bindnow format fortify fortify3 libcxxhardeningfast pic relro stackclashprotection stackprotector strictflexarrays1 strictoverflow zerocallusedregs
+NIX_LDFLAGS= -L/nix/store/x1x1gm4vkysqvi93wndbzskipgqy0nc0-libcxx-21.1.6+apple-sdk-26.5/lib -L/nix/store/wbqczzx4vd907aiclk4f5jf71dhv4y8d-compiler-rt-libc-21.1.8/lib -L/nix/store/jaixg82zxmqjbn2s6grpd31jq0yygzc1-libiconv-115.100.1/lib -L/nix/store/kis5x3k1r9nx8bz6xf6yk7gmnmk72gf7-libresolv-96/lib -L/nix/store/rs13lm1lidm0z6644f0hm3n6ils9wmrh-libsbuf-14.1.0/lib -L/nix/store/a3m4hbgv43cykrsjvha06kfsj7nhc0g2-libutil-73/lib -L/nix/store/x1x1gm4vkysqvi93wndbzskipgqy0nc0-libcxx-21.1.6+apple-sdk-26.5/lib -L/nix/store/wbqczzx4vd907aiclk4f5jf71dhv4y8d-compiler-rt-libc-21.1.8/lib -L/nix/store/jaixg82zxmqjbn2s6grpd31jq0yygzc1-libiconv-115.100.1/lib -L/nix/store/kis5x3k1r9nx8bz6xf6yk7gmnmk72gf7-libresolv-96/lib -L/nix/store/rs13lm1lidm0z6644f0hm3n6ils9wmrh-libsbuf-14.1.0/lib -L/nix/store/a3m4hbgv43cykrsjvha06kfsj7nhc0g2-libutil-73/lib -L/nix/store/2fyr30b4p3j8i79nlg8qlwy2vnw2qvg9-libcxx-22.1.6+apple-sdk-27.0/lib -L/nix/store/gby686si07vfnwxpy4xm431k8w0wwwjy-compiler-rt-libc-21.1.8/lib -L/nix/store/hbm3p1v0bxydsbvy0zh2hbladdf9a4lh-libiconv-115.100.1/lib -L/nix/store/b6j6inyhicwmf0nhg7glk3yywvkhyp86-libresolv-96/lib -L/nix/store/qjbmx4jw9mw4kghjgw3bzsw4iqr2b4w6-libsbuf-14.1.0/lib -L/nix/store/wxk027iiaqx1dqybm5xw4i3zzhc92y4v-libutil-73/lib -L/nix/store/2fyr30b4p3j8i79nlg8qlwy2vnw2qvg9-libcxx-22.1.6+apple-sdk-27.0/lib -L/nix/store/gby686si07vfnwxpy4xm431k8w0wwwjy-compiler-rt-libc-21.1.8/lib -L/nix/store/hbm3p1v0bxydsbvy0zh2hbladdf9a4lh-libiconv-115.100.1/lib -L/nix/store/b6j6inyhicwmf0nhg7glk3yywvkhyp86-libresolv-96/lib -L/nix/store/qjbmx4jw9mw4kghjgw3bzsw4iqr2b4w6-libsbuf-14.1.0/lib -L/nix/store/wxk027iiaqx1dqybm5xw4i3zzhc92y4v-libutil-73/lib

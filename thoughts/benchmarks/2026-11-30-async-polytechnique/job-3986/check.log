@@ -1,0 +1,20 @@
+    Checking jiff-core v0.1.0
+    Checking log v0.4.35
+    Checking libm v0.2.16
+    Checking libc v0.2.189
+    Checking rand_core v0.10.1
+    Checking libmimalloc-sys v0.1.49
+    Checking mimalloc v0.1.52
+    Checking smallvec v1.15.1
+    Checking rand v0.10.4
+    Checking env_filter v2.0.0
+    Checking rustc-hash v2.1.3
+    Checking jiff v0.2.35
+    Checking num-traits v0.2.19
+    Checking num_cpus v1.17.0
+    Checking core_affinity v0.8.3
+    Checking rand_distr v0.6.0
+    Checking env_logger v0.11.11
+    Checking dscale v0.8.1 (/tmp/dscale-3986-1wgvmnm3/current/dscale)
+    Checking examples v0.1.0 (/tmp/dscale-3986-1wgvmnm3/current/examples)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.72s

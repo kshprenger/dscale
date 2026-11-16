@@ -1,0 +1,2 @@
+Existing comments preserved; no new code comments in 26 touched Rust files.
+No worker transport or unsafe Send implementation in runtime/context/waits.

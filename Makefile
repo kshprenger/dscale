@@ -6,13 +6,16 @@ endif
 
 TEST_TARGETS := bandwidth broadcast multidc_pingpong partial_steps partial_subbudget steps_count timers fault_break_link fault_isolate cargo_test send_other
 
-.PHONY: test cargo_test bandwidth broadcast heavy_broadcast multidc_pingpong partial_steps partial_subbudget ring steps_count timers fault_break_link fault_isolate send_other
+.PHONY: test check cargo_test bandwidth broadcast heavy_broadcast multidc_pingpong partial_steps partial_subbudget ring steps_count timers fault_break_link fault_isolate send_other
 
 test:
 	$(MAKE) -j$(words $(TEST_TARGETS)) $(TEST_TARGETS)
 
+check:
+	cargo check --workspace --all-targets --all-features
+
 cargo_test:
-	cargo test
+	cargo test --workspace --all-features
 
 bandwidth:
 	$(run) bandwidth

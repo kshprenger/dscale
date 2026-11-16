@@ -1,4 +1,4 @@
-use dscale::{services::kv, *};
+use dscale::*;
 
 use crate::RECV_POOL;
 
@@ -16,31 +16,53 @@ impl Message for DataMessage {
 #[derive(Default)]
 pub struct Sender {}
 
-impl Process for Sender {
-    fn on_start(&mut self) {
-        schedule_timer_after(Jiffies(1));
+impl Sender {
+    fn start(&mut self, ctx: &ProcessContext) {
+        ctx.schedule_timer_after(Jiffies(1));
     }
 
-    fn on_message(&mut self, _from: Pid, _message: MessagePtr) {
+    fn message(&mut self, _ctx: &ProcessContext, _from: Pid, _message: MessagePtr) {
         unreachable!()
     }
 
-    fn on_timer(&mut self, _id: TimerId) {
-        send_random_from_pool(RECV_POOL, DataMessage { real_payload: 42 });
-        schedule_timer_after(Jiffies(1));
+    fn timer(&mut self, ctx: &ProcessContext, _id: TimerId) {
+        ctx.send_random_from_pool(RECV_POOL, DataMessage { real_payload: 42 });
+        ctx.schedule_timer_after(Jiffies(1));
+    }
+}
+impl Process for Sender {
+    async fn run(mut self, ctx: ProcessContext) {
+        self.start(&ctx);
+        loop {
+            match ctx.next_event().await {
+                ProcessEvent::Message { from, message } => self.message(&ctx, from, message),
+                ProcessEvent::Timer { id } => self.timer(&ctx, id),
+            }
+        }
     }
 }
 
 #[derive(Default)]
 pub struct Receiver {}
 
-impl Process for Receiver {
-    fn on_start(&mut self) {}
+impl Receiver {
+    fn start(&mut self, _ctx: &ProcessContext) {}
 
-    fn on_message(&mut self, _from: Pid, message: MessagePtr) {
+    fn message(&mut self, ctx: &ProcessContext, _from: Pid, message: MessagePtr) {
         assert!(message.is::<DataMessage>());
-        kv::modify::<usize>("messages_received", |x| *x += 1);
+        ctx.kv_modify::<usize>("messages_received", |x| *x += 1);
     }
 
-    fn on_timer(&mut self, _id: TimerId) {}
+    fn timer(&mut self, _ctx: &ProcessContext, _id: TimerId) {}
+}
+impl Process for Receiver {
+    async fn run(mut self, ctx: ProcessContext) {
+        self.start(&ctx);
+        loop {
+            match ctx.next_event().await {
+                ProcessEvent::Message { from, message } => self.message(&ctx, from, message),
+                ProcessEvent::Timer { id } => self.timer(&ctx, id),
+            }
+        }
+    }
 }

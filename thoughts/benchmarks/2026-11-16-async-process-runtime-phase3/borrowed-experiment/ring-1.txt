@@ -1,0 +1,5 @@
+cargo run --release --bin ring
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.02s
+     Running `target/release/ring`
+Elapsed: 773.660625ms. Passes: 18180488
+DScale sequential performance: steps/sec 23499306.30

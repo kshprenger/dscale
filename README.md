@@ -8,6 +8,41 @@ A fast, deterministic simulation framework for testing and benchmarking distribu
 
 ## Usage
 
+A simulation process can be an ordinary async function. This client sends one
+probe and gives the server 20 virtual jiffies to reply. The server spends five
+jiffies on each request; neither wait sleeps a host thread.
+
+```rust
+use dscale::*;
+
+#[derive(Debug)]
+struct Probe;
+impl Message for Probe {}
+
+async fn echo(ctx: ProcessContext) {
+    loop {
+        let (client, _) = ctx.recv().await;
+        ctx.sleep(Jiffies(5)).await;
+        ctx.send(client, Probe);
+    }
+}
+
+let mut sim = SimulationBuilder::new()
+    .add_to_pool_with("server", 1, echo)
+    .add_to_pool_with("client", 1, |ctx| async move {
+        ctx.send_random_from_pool("server", Probe);
+        let reply = ctx.timeout(Jiffies(20), ctx.recv()).await;
+        ctx.kv_set("answered", reply.is_some());
+    })
+    .default_latency(LatencyDistribution::Constant { value: Jiffies(2) })
+    .time_budget(Jiffies(100))
+    .build();
+sim.run_full_budget();
+```
+
+Run `cargo run --bin async_echo` for a complete example with periodic requests.
+For reusable process types, implement `Process` and register the type as below.
+
 ### 1. Define Messages
 
 Messages must implement the `Message` trait, which allows defining a `virtual_size` for bandwidth simulation.
@@ -22,19 +57,18 @@ struct MyMessage {
 
 impl Message for MyMessage {
     fn virtual_size(&self) -> usize {
-        // Size in bytes used for bandwidth simulation.
-        // Can be much bigger than real memory size to simulate heavy payloads.
         1000
     }
 }
-
-// Or (if there is no need in bandwidth)
-impl Message for MyMessage {}
 ```
+
+For a message without modeled bandwidth cost, use an empty `impl Message` instead
+of the implementation above.
 
 ### 2. Implement Process Logic
 
-Implement `Process` to define how your process reacts to initialization, messages, and timers.
+Each process owns one async body. Its state and local variables survive awaits.
+Use `ProcessContext` for messages, simulated time, timers, random selection, and KV.
 
 ```rust
 use dscale::*;
@@ -43,21 +77,28 @@ use dscale::*;
 struct MyProcess;
 
 impl Process for MyProcess {
-    fn on_start(&mut self) {
-        schedule_timer_after(Jiffies(100));
-    }
-
-    fn on_message(&mut self, from: Pid, message: MessagePtr) {
-        if let Some(msg) = message.try_as_type::<MyMessage>() {
-            dscale_debug!("Received message from {from}: {}", msg.data);
+    async fn run(self, ctx: ProcessContext) {
+        ctx.schedule_timer_after(Jiffies(100));
+        loop {
+            match ctx.next_event().await {
+                ProcessEvent::Message { from, message } => {
+                    if let Some(msg) = message.try_as_type::<MyMessage>() {
+                        dscale::dscale_debug!("Received message from {from}: {}", msg.data);
+                    }
+                }
+                ProcessEvent::Timer { .. } => {
+                    ctx.broadcast(MyMessage { data: 42 });
+                    ctx.schedule_timer_after(Jiffies(100));
+                }
+            }
         }
-    }
-
-    fn on_timer(&mut self, _id: TimerId) {
-        broadcast(MyMessage { data: 42 });
     }
 }
 ```
+
+Use `ctx.recv().await` for messages only. Use `ctx.next_event().await` when public
+timers must remain responsive alongside messages. `ctx.sleep(delay).await` waits
+in simulated time; it does not sleep the host thread.
 
 ### 3. Run the Simulation
 
@@ -68,8 +109,8 @@ use dscale::*;
 
 fn main() {
     let mut runner = SimulationBuilder::new()
-        .add_to_pool::<MyClient>("Client", 1)
-        .add_to_pool::<MyServer>("Server", 3)
+        .add_to_pool::<MyProcess>("Client", 1)
+        .add_to_pool::<MyProcess>("Server", 3)
         .default_latency(LatencyDistribution::Uniform{low: Jiffies(1), high: Jiffies(5)})
         .between_pool_latency("Client", "Server", LatencyDistribution::Normal {
             mean: Jiffies(10),
@@ -108,8 +149,8 @@ runner.run_full_budget();
 When is the parallel scheduler efficient?
 
 1. A lot of simulated processes (at least 200-300)
-2. on_message/on_timer execution takes most of the simulation time
-3. Independent work inside on_message/on_timer handlers (not so much synchronization)
+2. Process polls perform enough computation to outweigh coordination costs.
+3. Processes work independently with little shared-state contention.
 
 Worker threads are pinned to distinct CPU cores when the platform supports thread
 affinity.
@@ -186,9 +227,130 @@ let mut runner = SimulationBuilder::new()
 runner.run_full_budget();
 ```
 
-The full API reference — every `SimulationBuilder` method, process
-interaction function, the key-value store, logging macros, and helpers — is
-documented and published on [docs.rs](https://docs.rs/dscale).
+## Async execution and migration
+
+The consuming `Process::run(self, ctx)` replaces the three callback methods.
+Calls such as `send(destination, message)` become `ctx.send(destination, message)`;
+exported interaction helpers also accept `&ProcessContext` as their first argument.
+Ambient `pid()` and `now()` remain for logging and constructors, not effect storage.
+Logging macros retain the current process PID/time during construction, polling,
+and future destruction.
+
+`build()` defers process construction until the first run. Host code can configure
+`services::kv` after building and read results after execution:
+
+```rust
+services::kv::set("received", 0usize);
+let status = runner.run_steps(100);
+println!("{} activations", status.steps());
+```
+
+Inside a process use `ctx.kv_set`, `ctx.kv_get`, and `ctx.kv_modify` with the same
+store. Initialize it before the first run. Constructors can read host configuration
+and `services::kv::seed()`; all constructors finish before any startup body runs.
+`ctx.seed()` is the base seed plus PID. Random selections retain the existing
+executor/worker-local RNG stream.
+
+### Receive, sleep, and cancellation
+
+A process can receive, pause, and reply in ordinary sequential code:
+
+```rust
+use dscale::*;
+
+#[derive(Debug)]
+struct Ack;
+impl Message for Ack {}
+
+#[derive(Default)]
+struct DelayedReply;
+
+impl Process for DelayedReply {
+    async fn run(self, ctx: ProcessContext) {
+        loop {
+            let (from, _message) = ctx.recv().await;
+            ctx.sleep(Jiffies(10)).await;
+            ctx.send(from, Ack);
+        }
+    }
+}
+```
+
+Messages and public timers arriving during sleep are buffered without interrupting
+it. After waking at time 10, consuming a message that arrived at time 4 keeps
+`ctx.now()` at 10. Sends then originate at 10. `recv()` leaves public timers queued;
+`next_event()` consumes the oldest eligible message or timer. Equal-time order is
+not guaranteed to match across schedulers.
+
+`ctx.sleep_until(deadline).await` waits for an absolute virtual time. A deadline
+at or before `ctx.now()` is immediately ready. For a relative timeout, race an
+operation against the virtual clock:
+
+```rust
+use dscale::*;
+
+async fn recv_before(ctx: &ProcessContext, delay: Jiffies) -> Option<(Pid, MessagePtr)> {
+    ctx.timeout(delay, ctx.recv()).await
+}
+```
+
+The delay starts on first poll. `timeout` returns `Some(output)` if the operation
+finishes first, or `None` if the delay wins. The operation gets first poll when
+both are ready in one activation. Dropping a pending receive does not consume a
+message, and a cancelled timeout cannot consume a step or keep the simulation
+alive. Cancellation does not roll back effects the operation already issued.
+Only one pending `recv`/`next_event` consumer per process is supported; multiple
+independent sleeps may coexist. Wait futures borrow their context and cannot
+outlive it. Unpolled sleeps register nothing; repolling keeps the original deadline.
+
+### Steps, pauses, and ownership
+
+A step is a completed poll, including startup, sleep resumption, self-wake, and
+the final poll returning from `run`. Effects flush after every poll. Network
+progression, faults, buffering, and cancelled wakes do not count as steps.
+Several buffered receives may complete within one poll: startup sends two messages,
+a receiver wakes from sleep, and both receives can finish in its single wake step.
+Message counts therefore need not equal activation counts.
+
+`run_steps(0)` polls no body, though it may perform deferred construction.
+`run_steps(k)` completes at most `k` activations. All run methods preserve futures,
+inboxes, and sleep deadlines for resumption. A suspended receive with no possible
+future input can return `NoMoreEvents` without completing its process future.
+Returning from `run` terminates that process; final effects are committed and
+later inputs are discarded.
+
+A partial time budget leaves events strictly beyond its deadline pending. The
+total budget can process the first live event at or beyond its deadline before
+stopping. Parallel execution drains already reserved polls before returning.
+See the [runtime guide](dscale/docs/runtime.md) for boundary examples, equal-time
+fault ordering, and the guarantees shared by both schedulers.
+
+The sequential runner is bound to its execution thread and polls inline without
+worker channels. Parallel futures are constructed, polled, and destroyed on a
+fixed owner worker. Futures and locals may be non-`Send`; the registered process
+type remains `Send + 'static`. A safe time frontier prevents unfinished earlier
+polls from causing late causal delivery; zero minimum latency removes lookahead.
+
+Execution is cooperative: code that never yields cannot be interrupted by step
+or simulated-time budgets. `sleep(0)` yields one same-time activation. Self-wakes
+during a poll coalesce into one activation. Pending without a supported wait or
+self-wake fails clearly. Host-thread wakeups, Tokio timers, sockets, host I/O,
+spawned child tasks, and future migration are unsupported. Buffered inboxes are
+unbounded. A seed does not promise identical equal-time traces or shared-KV
+interleavings across schedulers.
+
+## Verification
+
+`make check` checks all targets/features; `make test` runs full-feature tests,
+documentation tests, and the existing workload drivers. CI runs both using its
+existing compiler image. The expensive CSV-producing heavy-broadcast sweep is
+an explicit target, not part of the automatic suite. Machine-specific throughput
+acceptance is recorded separately from CI using five isolated warmed
+`RELEASE=on make ring` runs; the driver reports passes/sec under its historical
+`steps/sec` label.
+
+The full API reference — `SimulationBuilder`, `ProcessContext`, the key-value
+store, logging macros, and helpers — is published on [docs.rs](https://docs.rs/dscale).
 
 ## Logging Configuration (`RUST_LOG`)
 

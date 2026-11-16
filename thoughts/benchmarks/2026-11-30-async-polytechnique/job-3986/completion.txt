@@ -1,0 +1,29 @@
+JobId=3986 JobName=dscale-final
+   UserId=konstantin.shprenger(14241) GroupId=users(30000) MCS_label=N/A
+   Priority=1 Nice=0 Account=(null) QOS=(null)
+   JobState=COMPLETED Reason=None Dependency=(null)
+   Requeue=1 Restarts=0 BatchFlag=1 Reboot=0 ExitCode=0:0
+   RunTime=00:01:10 TimeLimit=00:20:00 TimeMin=N/A
+   SubmitTime=2026-11-30T10:17:46 EligibleTime=2026-11-30T10:17:46
+   AccrueTime=2026-11-30T10:17:46
+   StartTime=2026-11-30T10:17:46 EndTime=2026-11-30T10:18:56 Deadline=2026-11-30T10:39:46
+   SuspendTime=None SecsPreSuspend=0 LastSchedEval=2026-11-30T10:17:46 Scheduler=Main
+   Partition=SallesInfo AllocNode:Sid=allemagne:1278686
+   ReqNodeList=epipactis ExcNodeList=(null)
+   NodeList=epipactis
+   BatchHost=epipactis
+   NumNodes=1 NumCPUs=16 NumTasks=1 CPUs/Task=16 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=16,mem=63200M,node=1,billing=16
+   AllocTRES=cpu=16,mem=63200M,node=1,billing=16
+   Socks/Node=* NtasksPerN:B:S:C=0:0:*:* CoreSpec=*
+   MinCPUsNode=16 MinMemoryNode=0 MinTmpDiskNode=0
+   Features=(null) DelayBoot=00:00:00
+   OverSubscribe=NO Exclusive=NODE Contiguous=0 Licenses=(null) LicensesAlloc=(null) Network=(null)
+   Command=(null)
+   SubmitLine=sbatch --parsable --chdir=/users/eleves-a/2025/konstantin.shprenger/dscale-eval.1mIwshRv --output=slurm-%j.log --job-name=dscale-final --partition=SallesInfo --nodes=1 --nodelist=epipactis --exclusive --ntasks=1 --cpus-per-task=16 --time=00:20:00 --deadline=now+22minutes --wrap=python3 -u job.py
+   WorkDir=/users/eleves-a/2025/konstantin.shprenger/dscale-eval.1mIwshRv
+   StdErr=
+   StdIn=/dev/null
+   StdOut=/users/eleves-a/2025/konstantin.shprenger/dscale-eval.1mIwshRv/slurm-3986.log
+   TresPerTask=cpu=16
+

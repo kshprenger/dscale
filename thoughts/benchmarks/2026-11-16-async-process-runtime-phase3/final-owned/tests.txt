@@ -1,0 +1,146 @@
+   Compiling dscale v0.8.0 (/Users/kshprenger/dev/dscale/dscale)
+   Compiling examples v0.1.0 (/Users/kshprenger/dev/dscale/examples)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.33s
+     Running unittests src/lib.rs (target/debug/deps/dscale-fee8ae04cd277830)
+
+running 37 tests
+test network::bandwidth::tests::idle_link_does_not_bank_unused_capacity ... ok
+test network::bandwidth::tests::oversized_message_is_delayed_by_exact_drain_time ... ok
+test network::bandwidth::tests::per_pid_counters_are_independent ... ok
+test network::bandwidth::tests::back_to_back_messages_are_serialized_not_overlapped ... ok
+test network::bandwidth::tests::overload_delay_grows_with_backlog ... ok
+test network::bandwidth::tests::mixed_units_exact ... ok
+test network::bandwidth::tests::same_unit ... ok
+test network::bandwidth::tests::single_message_within_budget_does_not_delay ... ok
+test network::bandwidth::tests::sustained_rate_matches_configured_bandwidth ... ok
+test network::bandwidth::tests::unbounded_never_delays ... ok
+test network::bandwidth::tests::zero ... ok
+test runners::scalable::workers::tests::unstarted_parallel_simulation_drops_without_constructing_processes ... ok
+test runtime::tests::all_deferred_constructors_finish_before_any_startup_body ... ok
+test runners::scalable::tests::window_move_does_not_skip_pending_event ... ok
+test runtime::tests::boundary_activation_counts_and_total_budget_takes_precedence ... ok
+test mpi::tests::ranks_partition_args_disjointly_and_completely ... ok
+test runners::scalable::workers::tests::parallel_default_reads_kv_initialized_after_build ... ok
+test runtime::tests::ignored_timer_and_dormant_receive_quiesce ... ok
+test runtime::tests::competing_consumers_fail_clearly - should panic ... ok
+test runtime::tests::multiple_sleep_tokens_are_independent ... ok
+test runtime::tests::ready_flags_survive_other_wakes_and_combinator_poll_order_sets_preference ... ok
+test runtime::tests::receive_and_sleep_notify_nested_wakers_before_polling ... ok
+test runtime::tests::receive_preserves_public_timers_and_internal_wakes_stay_private ... ok
+test runtime::tests::receive_winner_cancels_stale_sleep_and_replacement_deadline_is_independent ... ok
+test runtime::tests::repolling_sleep_does_not_duplicate_or_move_deadline ... ok
+test runtime::tests::self_wakes_coalesce_into_one_activation ... ok
+test runners::scalable::tests::in_window_timer_is_delivered ... ok
+test runtime::tests::sends_flush_before_pending_and_after_ready ... ok
+test runtime::tests::sleep_buffers_inputs_and_reply_uses_resume_time ... ok
+test runtime::tests::state_and_non_send_locals_survive_step_and_subbudget_resume ... ok
+test runtime::tests::terminated_process_is_never_polled_for_later_inputs ... ok
+test runtime::tests::timeout_winner_drops_receive_without_losing_future_message ... ok
+test runtime::tests::unconsumed_local_inbox_survives_pause_and_later_sleep ... ok
+test runtime::tests::waits_created_and_cancelled_in_one_poll_do_not_keep_simulation_alive ... ok
+test runtime::tests::zero_sleep_yields_once_without_advancing_time ... ok
+test runtime::tests::unsupported_pending_fails_clearly - should panic ... ok
+test runtime::tests::zero_steps_startup_and_final_poll_count_once ... ok
+
+test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/examples-4f3a4ff713824801)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/bandwidth.rs (target/debug/deps/bandwidth-af943a4bcbd8dbc8)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/broadcast.rs (target/debug/deps/broadcast-aa06f50daaca4ac2)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/fault_break_link.rs (target/debug/deps/fault_break_link-eacd930d373e7959)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/fault_isolate.rs (target/debug/deps/fault_isolate-c21d63176c231b07)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/heavy_broadcast.rs (target/debug/deps/heavy_broadcast-4737ec57756f32f8)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/memory_consumption.rs (target/debug/deps/memory_consumption-68f40289acf6a738)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/mpi_sweep.rs (target/debug/deps/mpi_sweep-4011e72da316a10b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/multidc_pingpong.rs (target/debug/deps/multidc_pingpong-d565233f18fdcf28)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/partial_steps.rs (target/debug/deps/partial_steps-a84dac765a241f80)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/partial_subbudget.rs (target/debug/deps/partial_subbudget-6923549e96e4b5bd)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/ring.rs (target/debug/deps/ring-71a3378e8c742a20)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/send_other.rs (target/debug/deps/send_other-fd666b35d1306a43)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/steps_count.rs (target/debug/deps/steps_count-1dd4e79dcd30a9a9)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/timers.rs (target/debug/deps/timers-827b11ceeeadb5be)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/sequential_runtime.rs (target/debug/deps/sequential_runtime-0ae5f37f5023a3f4)
+
+running 4 tests
+test sequential_broken_link_retains_original_passes ... ok
+test sequential_isolation_retains_original_steps_and_receipts ... ok
+test sequential_partial_subbudget_retains_original_total ... ok
+test sequential_partial_steps_retain_original_total ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+

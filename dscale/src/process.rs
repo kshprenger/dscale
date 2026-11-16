@@ -14,7 +14,9 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use crate::{MessagePtr, timer::TimerId};
+use std::{future::Future, pin::Pin};
+
+use crate::ProcessContext;
 
 /// Unique identifier for a process within the simulation. Pids are assigned
 /// sequentially starting from 0 in the order pools are added.
@@ -25,17 +27,16 @@ pub type Pid = usize;
 /// Each process reacts to three kinds of events: startup, incoming messages,
 /// and timer firings. Inside any handler you may call the global interaction
 /// functions ([`crate::send`], [`crate::broadcast`], [`crate::schedule_timer_after`], etc.).
-pub trait Process {
+pub trait Process: Sized + Send + 'static {
     /// Called once when the simulation starts, before any messages are delivered.
     /// The process's own seed is available via [`crate::services::kv::seed`].
-    fn on_start(&mut self);
 
     /// Called when a message arrives from another process.
-    fn on_message(&mut self, from: Pid, message: MessagePtr);
 
     /// Called when a previously scheduled timer fires.
-    fn on_timer(&mut self, id: TimerId);
+    #[doc = include_str!("../docs/process.md")]
+    fn run(self, ctx: ProcessContext) -> impl Future<Output = ()> + 'static;
 }
 
-pub(crate) type ProcessPtr = Box<dyn Process + Send>;
-pub(crate) type ProcessFactory = Box<dyn FnOnce() -> ProcessPtr + Send>;
+pub(crate) type ProcessFuture = Pin<Box<dyn Future<Output = ()> + 'static>>;
+pub(crate) type ProcessFactory = Box<dyn FnOnce(ProcessContext) -> ProcessFuture + Send>;

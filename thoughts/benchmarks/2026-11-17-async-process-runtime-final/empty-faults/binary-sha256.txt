@@ -1,0 +1,2 @@
+ee8ecc0b0a4e068786e08429c42e12745a397670cb382f119514a76dbf83916a  target/release/ring
+112b60a84d2eb0d97748be2f681e6e6f4643ac977c07ae8f263b0de1b5b05a17  /Users/kshprenger/.local/state/dscale-baselines/2026-11-16-callback/ring

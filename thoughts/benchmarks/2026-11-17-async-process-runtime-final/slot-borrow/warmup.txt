@@ -1,0 +1,7 @@
+cargo run --release --bin ring
+   Compiling dscale v0.8.0 (/Users/kshprenger/dev/dscale/dscale)
+   Compiling examples v0.1.0 (/Users/kshprenger/dev/dscale/examples)
+    Finished `release` profile [optimized + debuginfo] target(s) in 5.98s
+     Running `target/release/ring`
+Elapsed: 544.65175ms. Passes: 18180488
+DScale sequential performance: steps/sec 33380023.11

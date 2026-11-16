@@ -1,0 +1,4 @@
+Existing comments preserved; no new Rust comments across 28 touched files.
+Runtime/context/waits contain no unsafe code, worker transport, or Rc<RefCell<_>>.
+Release settings and benchmark driver match the original byte-for-byte.
+Touched-file formatting passed; source hashes recorded.

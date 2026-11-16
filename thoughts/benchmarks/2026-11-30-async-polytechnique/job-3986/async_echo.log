@@ -1,0 +1,6 @@
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.01s
+     Running `target/debug/async_echo`
+attempt 0: reply=true at 9
+attempt 1: reply=true at 34
+attempt 2: reply=true at 59
+NoMoreEvents { steps: 13 }

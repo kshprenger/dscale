@@ -1,0 +1,18 @@
+cargo run --bin bandwidth
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running `target/debug/bandwidth`
+cargo run --bin broadcast
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running `target/debug/broadcast`
+cargo run --bin multidc_pingpong
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running `target/debug/multidc_pingpong`
+cargo run --bin steps_count
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running `target/debug/steps_count`
+cargo run --bin timers
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running `target/debug/timers`
+cargo run --bin send_other
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running `target/debug/send_other`

@@ -1,0 +1,2 @@
+Elapsed: 460.366375ms. Passes: 18180488
+DScale sequential performance: steps/sec 39491346.43

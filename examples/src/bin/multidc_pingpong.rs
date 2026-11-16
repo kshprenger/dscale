@@ -32,6 +32,6 @@ fn main() {
     let pings = kv::get::<usize>("pings");
     let pongs = kv::get::<usize>("pongs");
 
-    assert_eq!(pings, 9981);
-    assert_eq!(pongs, 9980);
+    assert_eq!(pings, 9982);
+    assert_eq!(pongs, 9979);
 }

@@ -24,12 +24,12 @@ use log::{debug, trace};
 
 use crate::{
     CompleteStatus, GLOBAL_POOL, Jiffies, Pid,
-    events::{CompactEvent, Destination, EventQueue, FaultEvent, PidEvent, TimedEvent},
+    events::{CompactEvent, Destination, Event, FaultEvent, PidEvent, TimeQueue, TimedEvent},
     message::MessagePtr,
     network::Network,
     random::Seed,
     runners::fault::FaultState,
-    services::{self, Services, process_access::CompactEventBatch, setup_services},
+    services::{self, Services, setup_services},
     topology::Topology,
 };
 
@@ -48,11 +48,13 @@ pub(crate) enum HandleOutcome {
 pub(crate) struct RunnerCore {
     pub(super) seed: Seed,
     pub(super) clock: Clock,
-    network: Network,
-    pub(super) event_queue: EventQueue,
+    pub(super) network: Network,
+    pub(super) services: Arc<Services>,
+    pub(super) event_queue: TimeQueue<TimedEvent>,
     pub(super) time_budget: Jiffies,
     started: bool,
     fault: FaultState,
+    fault_events: Vec<Reverse<TimedEvent>>,
     pub(super) topology: Arc<Topology>,
 
     // CompleteStatus checks
@@ -69,27 +71,76 @@ impl RunnerCore {
         time_budget: Jiffies,
         topology: Arc<Topology>,
     ) -> Self {
-        setup_services(services);
+        setup_services(services.clone());
         Self {
+            services,
             seed,
             clock: Clock::default(),
             network,
-            event_queue: EventQueue::new(),
+            event_queue: TimeQueue::default(),
             time_budget,
             started: false,
             fault: FaultState::new(),
+            fault_events: Vec::new(),
             topology,
             max_steps: None,
-            deadline: Jiffies(0),
+            deadline: time_budget,
             steps_made: 0,
         }
     }
 
     pub fn seed_events(&mut self, events: Vec<Reverse<TimedEvent>>) {
-        for event in events {
-            self.event_queue.push(event);
+        self.fault_events = events;
+        self.fault_events.sort_unstable_by_key(|Reverse(event)| {
+            let restore = matches!(
+                event.event,
+                Event::Fault(FaultEvent::RestoreLink { .. } | FaultEvent::FinishIsolation { .. })
+            );
+            Reverse((event.invocation_time, restore))
+        });
+        trace!("seeded faults:\n{:#?}", self.fault_events);
+    }
+
+    pub(super) fn next_fault_time(&self) -> Option<Jiffies> {
+        self.fault_events
+            .last()
+            .map(|event| event.0.invocation_time)
+    }
+
+    fn fault_is_next(&self) -> bool {
+        self.next_fault_time().is_some_and(|time| {
+            self.event_queue
+                .peek()
+                .is_none_or(|event| time <= event.invocation_time)
+        })
+    }
+
+    pub(super) fn peek_event(&self) -> Option<&TimedEvent> {
+        if self.fault_is_next() {
+            self.fault_events.last().map(|event| &event.0)
+        } else {
+            self.event_queue.peek()
         }
-        trace!("new event queue state:\n{:#?}", self.event_queue);
+    }
+
+    pub(super) fn pop_event(&mut self) -> Option<TimedEvent> {
+        if self.fault_is_next() {
+            self.fault_events.pop().map(|event| event.0)
+        } else {
+            self.event_queue.pop()
+        }
+    }
+
+    pub(super) fn sub_deadline(&self, duration: Jiffies) -> Jiffies {
+        Jiffies(self.clock.now().0.saturating_add(duration.0)).min(self.time_budget)
+    }
+
+    pub(super) fn slice_time(&self, time: Jiffies) -> Jiffies {
+        if self.deadline < self.time_budget {
+            time.min(self.deadline)
+        } else {
+            time
+        }
     }
 
     pub fn mark_started(&mut self) -> bool {
@@ -155,24 +206,22 @@ impl RunnerCore {
     /// took ownership of it (e.g. placed it in a process-local heap). An event
     /// handed back with `Some` is pushed onto the global event queue.
     #[inline(always)]
-    pub fn resolve_events(
+    pub fn resolve_event(
         &mut self,
         now: Jiffies,
         source: Pid,
-        events: CompactEventBatch,
+        event: CompactEvent,
         local: &mut impl FnMut(TimedEvent) -> Option<TimedEvent>,
     ) {
-        for event in events {
-            match event {
-                CompactEvent::Message {
-                    destination,
-                    message,
-                } => self.resolve_network_event(now, source, destination, message, local),
-                CompactEvent::Timer { id, fire_after } => {
-                    let timed_event = PidEvent::Timer { id }.at(source, now + fire_after);
-                    if let Some(timed_event) = local(timed_event) {
-                        self.event_queue.push(Reverse(timed_event));
-                    }
+        match event {
+            CompactEvent::Message {
+                destination,
+                message,
+            } => self.resolve_network_event(now, source, destination, message, local),
+            CompactEvent::Timer { id, fire_after } => {
+                let timed_event = PidEvent::Timer { id }.at(source, now + fire_after);
+                if let Some(timed_event) = local(timed_event) {
+                    self.event_queue.push(timed_event);
                 }
             }
         }
@@ -201,7 +250,7 @@ impl RunnerCore {
                 }
                 let event = self.network.send(now, source, target, message);
                 if let Some(event) = local(event) {
-                    self.event_queue.push(Reverse(event));
+                    self.event_queue.push(event);
                 }
             }
         };

@@ -19,7 +19,7 @@ use std::sync::atomic::Ordering;
 use crate::services::{Services, with_services};
 
 impl Services {
-    fn unique_id(&self) -> usize {
+    pub(crate) fn unique_id(&self) -> usize {
         self.tso.fetch_add(1, Ordering::Relaxed)
     }
 }

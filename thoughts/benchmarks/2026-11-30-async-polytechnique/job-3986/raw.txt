@@ -1,0 +1,63 @@
+fast -1 Elapsed: 588.724998ms. Passes: 18180488
+DScale sequential performance: steps/sec 30881121.17
+
+async -1 Elapsed: 604.33584ms. Passes: 18180488
+DScale sequential performance: steps/sec 30083418.52
+
+current -1 Elapsed: 496.962535ms. Passes: 18180488
+DScale sequential performance: steps/sec 36583216.48
+
+fast 0 Elapsed: 582.36262ms. Passes: 18180488
+DScale sequential performance: steps/sec 31218500.94
+
+async 0 Elapsed: 605.542881ms. Passes: 18180488
+DScale sequential performance: steps/sec 30023452.62
+
+current 0 Elapsed: 500.490555ms. Passes: 18180488
+DScale sequential performance: steps/sec 36325336.85
+
+fast 1 Elapsed: 581.565743ms. Passes: 18180488
+DScale sequential performance: steps/sec 31261277.37
+
+current 1 Elapsed: 503.365596ms. Passes: 18180488
+DScale sequential performance: steps/sec 36117859.75
+
+async 1 Elapsed: 607.687445ms. Passes: 18180488
+DScale sequential performance: steps/sec 29917498.13
+
+async 2 Elapsed: 604.919561ms. Passes: 18180488
+DScale sequential performance: steps/sec 30054389.33
+
+fast 2 Elapsed: 581.496676ms. Passes: 18180488
+DScale sequential performance: steps/sec 31264990.41
+
+current 2 Elapsed: 500.899465ms. Passes: 18180488
+DScale sequential performance: steps/sec 36295682.61
+
+async 3 Elapsed: 605.037684ms. Passes: 18180488
+DScale sequential performance: steps/sec 30048521.74
+
+current 3 Elapsed: 500.668883ms. Passes: 18180488
+DScale sequential performance: steps/sec 36312398.51
+
+fast 3 Elapsed: 582.050333ms. Passes: 18180488
+DScale sequential performance: steps/sec 31235250.58
+
+current 4 Elapsed: 498.41019ms. Passes: 18180488
+DScale sequential performance: steps/sec 36476958.87
+
+fast 4 Elapsed: 580.37311ms. Passes: 18180488
+DScale sequential performance: steps/sec 31325517.48
+
+async 4 Elapsed: 604.718131ms. Passes: 18180488
+DScale sequential performance: steps/sec 30064400.37
+
+current 5 Elapsed: 500.554522ms. Passes: 18180488
+DScale sequential performance: steps/sec 36320694.75
+
+async 5 Elapsed: 604.113848ms. Passes: 18180488
+DScale sequential performance: steps/sec 30094473.19
+
+fast 5 Elapsed: 580.733375ms. Passes: 18180488
+DScale sequential performance: steps/sec 31306084.31
+

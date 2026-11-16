@@ -1,0 +1,32 @@
+cargo run --release --bin ring
+warning: field `consumer` is never read
+  --> dscale/src/runtime/mod.rs:41:9
+   |
+40 | pub(crate) struct WaitSummary {
+   |                   ----------- field in this struct
+41 |     pub consumer: Option<ConsumerKind>,
+   |         ^^^^^^^^
+   |
+   = note: `WaitSummary` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `waits`, `terminated`, and `self_wake` are never read
+  --> dscale/src/runtime/mod.rs:49:9
+   |
+46 | pub(crate) struct PollOutcome<E = CompactEventBatch> {
+   |                   ----------- fields in this struct
+...
+49 |     pub waits: WaitSummary,
+   |         ^^^^^
+50 |     pub terminated: bool,
+   |         ^^^^^^^^^^
+51 |     pub self_wake: bool,
+   |         ^^^^^^^^^
+   |
+   = note: `PollOutcome` has a derived impl for the trait `Debug`, but this is intentionally ignored during dead code analysis
+
+warning: `dscale` (lib) generated 2 warnings
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.01s
+     Running `target/release/ring`
+Elapsed: 752.656958ms. Passes: 18180488
+DScale sequential performance: steps/sec 24155078.63
