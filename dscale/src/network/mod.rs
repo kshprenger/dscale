@@ -39,7 +39,7 @@ use crate::random::Seed;
 use crate::topology::Topology;
 
 pub(crate) struct Network {
-    bandwidth: Bandwidth,
+    bandwidth: Option<Bandwidth>,
     latency: Latency,
 }
 
@@ -48,12 +48,23 @@ impl Network {
         let proc_num = topology.list_pool(GLOBAL_POOL).len();
         Self {
             latency: Latency::new(Randomizer::new(seed), topology.clone()),
-            bandwidth: Bandwidth::new(&topology, jiffies_per_second, proc_num),
+            bandwidth: (0..proc_num)
+                .any(|pid| matches!(topology.get_bandwidth(pid), BandwidthConfig::Bounded { .. }))
+                .then(|| Bandwidth::new(&topology, jiffies_per_second, proc_num)),
         }
     }
 }
 
 impl Network {
+    pub(crate) fn is_unbounded(&self) -> bool {
+        self.bandwidth.is_none()
+    }
+
+    #[inline(always)]
+    pub(crate) fn propagation_delay(&mut self, source: Pid, target: Pid) -> Jiffies {
+        self.latency.random_latency(source, target)
+    }
+
     #[inline(always)]
     pub(crate) fn send(
         &mut self,
@@ -62,13 +73,17 @@ impl Network {
         target: Pid,
         message: MessagePtr,
     ) -> TimedEvent {
-        let (state, delay) = match self.bandwidth.try_send(message.virtual_size(), source, now) {
+        let send_delay = self
+            .bandwidth
+            .as_mut()
+            .and_then(|bandwidth| bandwidth.try_send(message.virtual_size(), source, now));
+        let (state, delay) = match send_delay {
             None => {
                 // If message passed send bandwidth constraint
                 // we can schedule it in AwaitLatency state immediately.
                 (
                     MessageState::AwaitLatency,
-                    self.latency.random_latency(source, target),
+                    self.propagation_delay(source, target),
                 )
             }
             Some(delay) => (MessageState::AwaitSendBandwidth, delay),
@@ -93,11 +108,12 @@ impl Network {
         let (next, delay) = match state {
             MessageState::AwaitSendBandwidth => (
                 MessageState::AwaitLatency,
-                self.latency.random_latency(source, target),
+                self.propagation_delay(source, target),
             ),
             MessageState::AwaitLatency => (
                 MessageState::AwaitRecvBandwidth,
                 self.bandwidth
+                    .as_mut()?
                     .try_recv(message.virtual_size(), target, now)?,
             ),
             MessageState::AwaitRecvBandwidth => return None,

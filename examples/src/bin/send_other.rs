@@ -9,17 +9,13 @@ impl Message for SomeMessage {}
 #[derive(Default)]
 pub struct Proc {}
 
-impl dscale::Process for Proc {
-    fn on_start(&mut self) {
-        dscale::send_other(SomeMessage {});
-    }
-
-    fn on_message(&mut self, _from: Pid, _message: MessagePtr) {
-        kv::modify::<usize>(KEY_MESSAGES_RECEIVED, |x| *x += 1);
-    }
-
-    fn on_timer(&mut self, _id: TimerId) {
-        unimplemented!()
+impl Process for Proc {
+    async fn run(self, ctx: ProcessContext) {
+        ctx.send_other(SomeMessage {});
+        loop {
+            ctx.recv().await;
+            ctx.kv_modify::<usize>(KEY_MESSAGES_RECEIVED, |x| *x += 1);
+        }
     }
 }
 

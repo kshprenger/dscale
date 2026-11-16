@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use dscale::{services::kv, *};
+use dscale::*;
 
 use crate::WORK_DURATION;
 
@@ -22,18 +22,18 @@ impl HeavyProcess {
 }
 
 impl Process for HeavyProcess {
-    fn on_start(&mut self) {
-        self.work_duration = kv::get::<Duration>(WORK_DURATION);
-        schedule_timer_after(Jiffies(100));
-    }
-
-    fn on_message(&mut self, _from: Pid, _message: MessagePtr) {
-        self.do_work();
-    }
-
-    fn on_timer(&mut self, _id: TimerId) {
-        self.do_work();
-        broadcast(SomeMessage {});
-        schedule_timer_after(Jiffies(100));
+    async fn run(mut self, ctx: ProcessContext) {
+        self.work_duration = ctx.kv_get::<Duration>(WORK_DURATION);
+        ctx.schedule_timer_after(Jiffies(100));
+        loop {
+            match ctx.next_event().await {
+                ProcessEvent::Message { .. } => self.do_work(),
+                ProcessEvent::Timer { .. } => {
+                    self.do_work();
+                    ctx.broadcast(SomeMessage {});
+                    ctx.schedule_timer_after(Jiffies(100));
+                }
+            }
+        }
     }
 }

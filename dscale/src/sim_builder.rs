@@ -15,6 +15,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 use std::cmp::Reverse;
+use std::future::Future;
 use std::sync::Arc;
 
 use rustc_hash::FxHashMap;
@@ -25,7 +26,7 @@ use crate::services::Services;
 use crate::topology::{Pool, PoolPairToLatency, PoolPtr, PoolToBandwidth};
 use crate::{LatencyDistribution, ThreadNumber};
 use crate::{
-    Pid, Process,
+    Pid, Process, ProcessContext,
     events::{Event, FaultEvent, TimedEvent},
     jiffy::Jiffies,
     network::{BandwidthConfig, Network},
@@ -85,17 +86,38 @@ impl SimulationBuilder {
     /// Creates a named pool of `size` processes of type `P`.
     /// Every process is also added to the [`GLOBAL_POOL`].
     /// If pool already exist, it adds the processes to this pool.
-    pub fn add_to_pool<P: Process + Default + Send + 'static>(
+    pub fn add_to_pool<P: Process + Default>(self, name: &str, size: usize) -> Self {
+        self.add_factories(name, size, || {
+            Box::new(|ctx| {
+                let process = P::default();
+                Box::pin(async move { process.run(ctx).await })
+            })
+        })
+    }
+
+    pub fn add_to_pool_with<F, Fut>(self, name: &str, size: usize, run: F) -> Self
+    where
+        F: FnOnce(ProcessContext) -> Fut + Clone + Send + 'static,
+        Fut: Future<Output = ()> + 'static,
+    {
+        self.add_factories(name, size, || {
+            let run = run.clone();
+            Box::new(move |ctx| Box::pin(async move { run(ctx).await }))
+        })
+    }
+
+    fn add_factories(
         mut self,
         name: &str,
         size: usize,
-    ) -> SimulationBuilder {
+        factory: impl Fn() -> ProcessFactory,
+    ) -> Self {
         let pool = self.pool(name);
         let global = self.pool(GLOBAL_POOL);
         (0..size).for_each(|_| {
             let id = self.next_pid;
             self.next_pid += 1;
-            self.handles.push(Some(Box::new(|| Box::new(P::default()))));
+            self.handles.push(Some(factory()));
             self.pools.entry(pool.clone()).or_default().push(id);
             self.pools.entry(global.clone()).or_default().push(id);
         });
@@ -210,7 +232,7 @@ impl SimulationBuilder {
 
     /// Breaks the link between two pids from `start` until `end`.
     pub fn break_link(mut self, start: Jiffies, end: Jiffies, pid1: Pid, pid2: Pid) -> Self {
-        debug_assert!(start <= end, "break end should be greater than start");
+        assert!(start <= end, "break end must not precede start");
         self.push_fault(start, FaultEvent::BreakLink { pid1, pid2 });
         self.push_fault(end, FaultEvent::RestoreLink { pid1, pid2 });
         self
@@ -218,7 +240,7 @@ impl SimulationBuilder {
 
     /// Isolates a pid (breaks all its links) from `start` until `end`.
     pub fn isolate(mut self, start: Jiffies, end: Jiffies, pid: Pid) -> Self {
-        debug_assert!(start <= end, "isolation end should be greater than start");
+        assert!(start <= end, "isolation end must not precede start");
         self.push_fault(start, FaultEvent::Isolate { pid });
         self.push_fault(end, FaultEvent::FinishIsolation { pid });
         self

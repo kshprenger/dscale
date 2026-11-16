@@ -27,6 +27,8 @@
 //! 3. Configure the simulation with [`SimulationBuilder`].
 //! 4. Call `run_X()` on the result of [`SimulationBuilder::build`].
 
+#![doc = include_str!("../docs/runtime.md")]
+
 mod alloc;
 mod events;
 /// Helper utilities for simulation processes.
@@ -39,6 +41,10 @@ pub mod mpi;
 mod network;
 mod process;
 mod random;
+mod runtime;
+
+pub use runtime::ProcessContext;
+pub use runtime::context::ProcessEvent;
 mod runners;
 /// Services to use with simulation: key-value store, process interaction, uid generator.
 pub mod services;

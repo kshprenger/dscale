@@ -1,4 +1,4 @@
-use dscale::{services::kv, *};
+use dscale::*;
 
 use crate::RECV_POOL;
 
@@ -17,17 +17,11 @@ impl Message for DataMessage {
 pub struct Sender {}
 
 impl Process for Sender {
-    fn on_start(&mut self) {
-        schedule_timer_after(Jiffies(1));
-    }
-
-    fn on_message(&mut self, _from: Pid, _message: MessagePtr) {
-        unreachable!()
-    }
-
-    fn on_timer(&mut self, _id: TimerId) {
-        send_random_from_pool(RECV_POOL, DataMessage { real_payload: 42 });
-        schedule_timer_after(Jiffies(1));
+    async fn run(self, ctx: ProcessContext) {
+        loop {
+            ctx.sleep(Jiffies(1)).await;
+            ctx.send_random_from_pool(RECV_POOL, DataMessage { real_payload: 42 });
+        }
     }
 }
 
@@ -35,12 +29,11 @@ impl Process for Sender {
 pub struct Receiver {}
 
 impl Process for Receiver {
-    fn on_start(&mut self) {}
-
-    fn on_message(&mut self, _from: Pid, message: MessagePtr) {
-        assert!(message.is::<DataMessage>());
-        kv::modify::<usize>("messages_received", |x| *x += 1);
+    async fn run(self, ctx: ProcessContext) {
+        loop {
+            let (_, message) = ctx.recv().await;
+            assert!(message.is::<DataMessage>());
+            ctx.kv_modify::<usize>("messages_received", |x| *x += 1);
+        }
     }
-
-    fn on_timer(&mut self, _id: TimerId) {}
 }

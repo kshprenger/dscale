@@ -14,7 +14,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use rustc_hash::FxHashSet;
+use rustc_hash::FxHashMap;
+use std::hash::Hash;
 
 use crate::Pid;
 
@@ -28,8 +29,16 @@ fn canonical(pid1: Pid, pid2: Pid) -> (Pid, Pid) {
 
 #[derive(Default)]
 pub(crate) struct FaultState {
-    broken_pairs: FxHashSet<(Pid, Pid)>,
-    isolated: FxHashSet<Pid>,
+    broken_pairs: FxHashMap<(Pid, Pid), usize>,
+    isolated: FxHashMap<Pid, usize>,
+}
+
+fn release<K: Hash + Eq>(active: &mut FxHashMap<K, usize>, key: &K) {
+    let count = active.get_mut(key).expect("fault ended before it started");
+    *count -= 1;
+    if *count == 0 {
+        active.remove(key);
+    }
 }
 
 impl FaultState {
@@ -38,25 +47,25 @@ impl FaultState {
     }
 
     pub(crate) fn break_link(&mut self, pid1: Pid, pid2: Pid) {
-        self.broken_pairs.insert(canonical(pid1, pid2));
+        *self.broken_pairs.entry(canonical(pid1, pid2)).or_default() += 1;
     }
 
     pub(crate) fn isolate(&mut self, pid: Pid) {
-        self.isolated.insert(pid);
+        *self.isolated.entry(pid).or_default() += 1;
     }
 
     pub(crate) fn restore(&mut self, pid: Pid) {
-        self.isolated.remove(&pid);
+        release(&mut self.isolated, &pid);
     }
 
     pub(crate) fn restore_link(&mut self, pid1: Pid, pid2: Pid) {
-        self.broken_pairs.remove(&canonical(pid1, pid2));
+        release(&mut self.broken_pairs, &canonical(pid1, pid2));
     }
 
     #[inline(always)]
     pub(crate) fn is_link_broken(&self, pid1: Pid, pid2: Pid) -> bool {
-        self.isolated.contains(&pid1)
-            || self.isolated.contains(&pid2)
-            || self.broken_pairs.contains(&canonical(pid1, pid2))
+        self.isolated.contains_key(&pid1)
+            || self.isolated.contains_key(&pid2)
+            || self.broken_pairs.contains_key(&canonical(pid1, pid2))
     }
 }

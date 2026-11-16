@@ -144,7 +144,7 @@ impl LatencyDistribution {
     pub(crate) fn safe(&self) -> Jiffies {
         match self.clone() {
             Self::Uniform { low, .. } => low,
-            Self::Bernoulli { .. } => Jiffies(1),
+            Self::Bernoulli { .. } => Jiffies(0),
             Self::Normal { low, .. } => low,
             Self::Constant { value } => value,
         }

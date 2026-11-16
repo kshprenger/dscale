@@ -14,36 +14,42 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use std::{cmp::Reverse, hint};
+use std::{hint, rc::Rc};
+
+use crate::{
+    ProcessEvent,
+    runtime::{ExecutorState, PollTurn, ProcessSlot},
+};
 
 use crate::{
     Jiffies, Pid,
-    events::{Event, PidEvent, TimedEvent},
-    process::{ProcessFactory, ProcessPtr},
+    events::{CompactEvent, Destination, Event, PidEvent, TimedEvent},
+    process::ProcessFactory,
     random::Seed,
     runners::{
         CompleteStatus,
         core::{HandleOutcome, RunnerCore},
     },
-    services::{
-        kv,
-        process_access::{self, setup_process_access},
-    },
+    services::kv,
 };
 
 pub struct SeqRunner {
-    core: RunnerCore,
-    procs: Vec<ProcessPtr>,
+    procs: Vec<ProcessSlot>,
+    executor: Rc<ExecutorState>,
     factories: Vec<ProcessFactory>,
+    core: RunnerCore,
+    direct_network: bool,
 }
 
 impl SeqRunner {
     pub(crate) fn new(core: RunnerCore, factories: Vec<ProcessFactory>, seed: Seed) -> Self {
-        setup_process_access(seed, None);
+        let executor = Rc::new(ExecutorState::new(core.services.clone(), seed));
         Self {
+            direct_network: core.next_fault_time().is_none() && core.network.is_unbounded(),
             core,
             procs: Vec::new(),
             factories,
+            executor,
         }
     }
 
@@ -54,24 +60,38 @@ impl SeqRunner {
                 .into_iter()
                 .enumerate()
                 .map(|(pid, new)| {
-                    process_access::prepare_pid(pid);
                     kv::set_seed(pid, base_seed + pid as u64); // Change seed a little bit and prevent resonance
-                    new()
+                    ProcessSlot::new(pid, base_seed + pid as u64, self.executor.clone(), new)
                 })
                 .collect();
             for pid in 0..self.procs.len() {
-                self.core.event_queue.push(Reverse(TimedEvent {
-                    invocation_time: Jiffies(0),
-                    event: Event::Pid {
-                        pid,
-                        event: PidEvent::Start,
-                    },
-                }));
+                self.core
+                    .event_queue
+                    .push(PidEvent::Start.at(pid, Jiffies(0)));
             }
         }
     }
 
     fn run_loop(&mut self, deadline: Jiffies, max_steps: Option<usize>) -> CompleteStatus {
+        crate::services::process_access::with_metadata(|metadata| {
+            if self.core.next_fault_time().is_none()
+                && deadline == self.core.time_budget
+                && max_steps.is_none()
+            {
+                self.run_loop_with_metadata::<true>(deadline, max_steps, metadata)
+            } else {
+                self.run_loop_with_metadata::<false>(deadline, max_steps, metadata)
+            }
+        })
+    }
+
+    fn run_loop_with_metadata<const FULL_UNINTERRUPTED: bool>(
+        &mut self,
+        deadline: Jiffies,
+        max_steps: Option<usize>,
+        metadata: &std::cell::Cell<crate::services::process_access::ProcessAccess>,
+    ) -> CompleteStatus {
+        crate::services::setup_services(self.core.services.clone());
         self.ensure_started();
         self.core.steps_made = 0;
         self.core.max_steps = max_steps;
@@ -80,24 +100,53 @@ impl SeqRunner {
             if let Some(complete_status) = self.core.check_deadline() {
                 return complete_status;
             }
-            if let Some(complete_status) = self.core.check_steps() {
+            if !FULL_UNINTERRUPTED && let Some(complete_status) = self.core.check_steps() {
                 return complete_status;
             }
-            match self.core.event_queue.pop() {
-                None => {
-                    hint::cold_path();
-                    return CompleteStatus::NoMoreEvents {
-                        steps: self.core.steps_made,
-                    };
-                }
-                Some(event) => {
-                    self.step(event.0);
-                }
+            if !FULL_UNINTERRUPTED
+                && deadline < self.core.time_budget
+                && let Some(next) = self.core.peek_event()
+                && next.invocation_time > deadline
+                && self.live_event(next)
+            {
+                self.core.advance_time(deadline);
+                continue;
+            }
+            let next = if FULL_UNINTERRUPTED {
+                self.core.event_queue.pop()
+            } else {
+                self.core.pop_event()
+            };
+            let Some(event) = next else {
+                hint::cold_path();
+                return CompleteStatus::NoMoreEvents {
+                    steps: self.core.steps_made,
+                };
+            };
+            if self.live_event(&event) {
+                self.step::<FULL_UNINTERRUPTED>(event, metadata);
             }
         }
     }
 
-    fn step(&mut self, timed_event: TimedEvent) {
+    fn live_event(&self, timed_event: &TimedEvent) -> bool {
+        let Event::Pid { pid, event } = &timed_event.event else {
+            return true;
+        };
+        let proc = &self.procs[*pid];
+        proc.is_alive()
+            && match event {
+                PidEvent::Wake { token } => proc.live_sleep(*token),
+                PidEvent::Runnable => proc.is_runnable(),
+                _ => true,
+            }
+    }
+
+    fn step<const FULL_UNINTERRUPTED: bool>(
+        &mut self,
+        timed_event: TimedEvent,
+        metadata: &std::cell::Cell<crate::services::process_access::ProcessAccess>,
+    ) {
         self.core.advance_time(timed_event.invocation_time);
         match timed_event.event {
             Event::Fault(event) => {
@@ -111,35 +160,118 @@ impl SeqRunner {
                     .handle_pid_event(timed_event.invocation_time, pid, event)
                 {
                     HandleOutcome::Ready(ready) => {
-                        self.execute(pid, ready);
-                        self.core.steps_made += 1;
+                        self.deliver(
+                            pid,
+                            ready,
+                            metadata,
+                            FULL_UNINTERRUPTED
+                                && self.direct_network
+                                && self.core.event_queue.is_empty(),
+                        );
                     }
-                    HandleOutcome::Deferred(deferred) => {
-                        self.core.event_queue.push(Reverse(deferred))
-                    }
+                    HandleOutcome::Deferred(deferred) => self.core.event_queue.push(deferred),
                     HandleOutcome::Discarded => {}
                 }
             }
         }
     }
 
-    fn execute(&mut self, pid: Pid, event: PidEvent) {
-        let now = self.core.clock.now();
-        let events = process_access::run_callback(pid, now, || match event {
-            PidEvent::Start => {
-                hint::cold_path();
-                self.procs[pid].on_start();
-            }
+    fn deliver(
+        &mut self,
+        mut pid: Pid,
+        event: PidEvent,
+        metadata: &std::cell::Cell<crate::services::process_access::ProcessAccess>,
+        sparse: bool,
+    ) {
+        let mut wake = None;
+        let mut input = match event {
             PidEvent::Message {
                 source, message, ..
-            } => {
-                self.procs[pid].on_message(source, message);
+            } => Some(ProcessEvent::Message {
+                from: source,
+                message,
+            }),
+            PidEvent::Timer { id } => Some(ProcessEvent::Timer { id }),
+            PidEvent::Wake { token } => {
+                wake = Some(token);
+                None
             }
-            PidEvent::Timer { id } => {
-                self.procs[pid].on_timer(id);
+            PidEvent::Runnable | PidEvent::Start => None,
+        };
+        loop {
+            let slot = &mut self.procs[pid];
+            if let Some(event) = input {
+                let accepted = slot.accepts(&event);
+                slot.enqueue(Some(event));
+                if !accepted {
+                    return;
+                }
             }
-        });
-        self.core.resolve_events(now, pid, events, &mut Some);
+            slot.set_runnable(false);
+            let now = self.core.clock.now();
+            if let Some(token) = wake.take() {
+                slot.wake_sleep(now, token);
+            }
+            let outcome = slot.poll_turn(pid, now, metadata);
+            self.core.steps_made += 1;
+            let mut effects = self.executor.effects.borrow_mut();
+            if effects.len() == 1 {
+                match effects.pop().unwrap() {
+                    CompactEvent::Message {
+                        destination: Destination::Single(target),
+                        message,
+                    } if sparse
+                        && !outcome.self_wake
+                        && !slot.has_sleeps()
+                        && now < self.core.deadline =>
+                    {
+                        drop(effects);
+                        let time = outcome.time + self.core.network.propagation_delay(pid, target);
+                        if !self.procs[target].is_alive() {
+                            return;
+                        }
+                        self.core.advance_time(time);
+                        input = Some(ProcessEvent::Message { from: pid, message });
+                        pid = target;
+                        continue;
+                    }
+                    effect => self
+                        .core
+                        .resolve_event(outcome.time, pid, effect, &mut Some),
+                }
+            } else {
+                for effect in effects.drain(..) {
+                    self.core
+                        .resolve_event(outcome.time, pid, effect, &mut Some);
+                }
+            }
+            drop(effects);
+            if outcome.self_wake || self.procs[pid].has_sleeps() {
+                self.schedule_waits(pid, outcome);
+            }
+            return;
+        }
+    }
+
+    #[cold]
+    fn schedule_waits(&mut self, pid: Pid, outcome: PollTurn) {
+        if self.procs[pid].has_sleeps() {
+            for sleep in self.procs[pid].wait_summary().sleeps {
+                if !sleep.ready && sleep.new {
+                    self.core
+                        .event_queue
+                        .push(PidEvent::Wake { token: sleep.token }.at(pid, sleep.deadline));
+                }
+            }
+        }
+        if outcome.self_wake {
+            if !self.procs[pid].is_runnable() {
+                self.procs[pid].set_runnable(true);
+                self.core
+                    .event_queue
+                    .push(PidEvent::Runnable.at(pid, outcome.time));
+            }
+        }
     }
 }
 
@@ -153,7 +285,7 @@ impl SeqRunner {
     }
 
     pub(crate) fn run_sub_budget(&mut self, sub_budget: Jiffies) -> CompleteStatus {
-        let deadline = std::cmp::min(self.core.clock.now() + sub_budget, self.core.time_budget);
+        let deadline = self.core.sub_deadline(sub_budget);
         self.run_loop(deadline, None)
     }
 }

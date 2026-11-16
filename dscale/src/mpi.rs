@@ -37,9 +37,7 @@
 //! // `results` holds this rank's outcomes; persist them per rank.
 //! # #[derive(Default)] struct MyProc;
 //! # impl Process for MyProc {
-//! #     fn on_start(&mut self) {}
-//! #     fn on_message(&mut self, _: Pid, _: MessagePtr) {}
-//! #     fn on_timer(&mut self, _: TimerId) {}
+//! #     async fn run(self, _: ProcessContext) {}
 //! # }
 //! ```
 

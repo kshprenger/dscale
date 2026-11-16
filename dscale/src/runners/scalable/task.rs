@@ -18,7 +18,7 @@ use std::cmp::Reverse;
 
 use crate::{
     Jiffies, events::PidEvent, runners::scalable::lazy_heap::LazyRemoveBinHeap,
-    services::process_access::CompactEventBatch,
+    runtime::PollOutcome,
 };
 
 pub(crate) type TaskId = (Jiffies, usize);
@@ -28,13 +28,13 @@ pub(super) type TaskIndex = LazyRemoveBinHeap<Reverse<TaskId>>;
 
 #[derive(Debug)]
 pub(crate) struct PendingEvent {
-    pub(crate) task_id: TaskId,
+    pub(crate) time: Jiffies,
     pub(crate) event: PidEvent,
 }
 
 impl PartialEq for PendingEvent {
     fn eq(&self, other: &Self) -> bool {
-        self.task_id.eq(&other.task_id)
+        self.time.eq(&other.time)
     }
 }
 
@@ -48,7 +48,7 @@ impl PartialOrd for PendingEvent {
 
 impl Ord for PendingEvent {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.task_id.cmp(&other.task_id)
+        self.time.cmp(&other.time)
     }
 }
 
@@ -56,6 +56,5 @@ impl Ord for PendingEvent {
 pub(crate) struct TaskResult {
     pub(crate) id: TaskId,
     pub(crate) pid: usize,
-    pub(crate) invocation_time: Jiffies,
-    pub(crate) events: CompactEventBatch,
+    pub(crate) outcome: PollOutcome,
 }

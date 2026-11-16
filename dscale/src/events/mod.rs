@@ -19,7 +19,10 @@ pub(crate) mod destination;
 pub(crate) use compact::CompactEvent;
 pub(crate) use destination::Destination;
 
-use std::{cmp::Reverse, collections::BinaryHeap};
+use std::{
+    cmp::Reverse,
+    collections::{BinaryHeap, VecDeque},
+};
 
 use crate::{Jiffies, MessagePtr, Pid, TimerId};
 
@@ -47,6 +50,10 @@ pub(crate) enum FaultEvent {
 #[derive(Debug)]
 pub(crate) enum PidEvent {
     Start,
+    Wake {
+        token: u64,
+    },
+    Runnable,
     Message {
         source: Pid,
         message: MessagePtr,
@@ -104,4 +111,59 @@ impl Ord for TimedEvent {
     }
 }
 
-pub(crate) type EventQueue = BinaryHeap<Reverse<TimedEvent>>;
+pub(crate) struct TimeQueue<T> {
+    ordered: VecDeque<T>,
+    earlier: BinaryHeap<Reverse<(T, u64)>>,
+    sequence: u64,
+}
+
+impl<T: Ord> Default for TimeQueue<T> {
+    fn default() -> Self {
+        Self {
+            ordered: VecDeque::new(),
+            earlier: BinaryHeap::new(),
+            sequence: 0,
+        }
+    }
+}
+
+impl<T: Ord> TimeQueue<T> {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.ordered.is_empty()
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.ordered.clear();
+        self.earlier.clear();
+        self.sequence = 0;
+    }
+
+    pub(crate) fn push(&mut self, event: T) {
+        if self.ordered.back().is_none_or(|last| last <= &event) {
+            self.ordered.push_back(event);
+        } else {
+            self.sequence = self
+                .sequence
+                .checked_add(1)
+                .expect("event sequence exhausted");
+            self.earlier.push(Reverse((event, self.sequence)));
+        }
+    }
+
+    fn before_front(&self) -> Option<&T> {
+        let Reverse((event, _)) = self.earlier.peek()?;
+        (event < self.ordered.front()?).then_some(event)
+    }
+
+    pub(crate) fn peek(&self) -> Option<&T> {
+        self.before_front().or_else(|| self.ordered.front())
+    }
+
+    pub(crate) fn pop(&mut self) -> Option<T> {
+        if self.before_front().is_some() {
+            self.earlier.pop().map(|Reverse((event, _))| event)
+        } else {
+            self.ordered.pop_front()
+        }
+    }
+}
