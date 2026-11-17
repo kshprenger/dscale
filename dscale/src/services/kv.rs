@@ -31,10 +31,15 @@ use crate::{
 
 impl Services {
     fn kv_set<T: 'static + Send + Sync>(&self, key: &str, value: T) {
-        self.kv.insert(key.to_string(), Box::new(value));
+        self.kv_shard(key)
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(key.to_string(), Box::new(value));
     }
     fn kv_get<T: 'static + Clone + Send + Sync>(&self, key: &str) -> T {
-        self.kv
+        self.kv_shard(key)
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .get(key)
             .expect("no key")
             .downcast_ref::<T>()
@@ -42,7 +47,11 @@ impl Services {
             .expect("wrong type cast")
     }
     fn kv_modify<T: 'static + Send + Sync>(&self, key: &str, f: impl FnOnce(&mut T)) {
-        let mut entry = self.kv.get_mut(key).expect("no key");
+        let mut shard = self
+            .kv_shard(key)
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
+        let entry = shard.get_mut(key).expect("no key");
         f(entry.downcast_mut::<T>().expect("wrong type cast"));
     }
 }

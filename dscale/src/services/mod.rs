@@ -22,10 +22,11 @@ mod tso;
 
 use std::any::Any;
 use std::cell::RefCell;
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::hash::BuildHasher;
 use std::sync::atomic::AtomicUsize;
+use std::sync::{Arc, RwLock};
 
-use dashmap::DashMap;
 pub use process_access::broadcast;
 pub use process_access::broadcast_within_pool;
 pub use process_access::choose_from_pool;
@@ -50,7 +51,8 @@ thread_local! {
 }
 
 type AnyAllocated = Box<dyn Any + Send + Sync>;
-type FastKV = DashMap<String, AnyAllocated, FxBuildHasher>;
+type Shard = RwLock<HashMap<String, AnyAllocated, FxBuildHasher>>;
+type FastKV = [Shard; 128];
 
 pub(crate) struct Services {
     topology: Arc<Topology>,
@@ -71,8 +73,14 @@ impl Services {
         Self {
             topology,
             tso: AtomicUsize::new(0),
-            kv: FastKV::with_hasher(FxBuildHasher),
+            kv: std::array::from_fn(|_| RwLock::new(HashMap::with_hasher(FxBuildHasher))),
         }
+    }
+}
+
+impl Services {
+    fn kv_shard(&self, key: &str) -> &Shard {
+        &self.kv[FxBuildHasher.hash_one(key) as usize % self.kv.len()]
     }
 }
 
