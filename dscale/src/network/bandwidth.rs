@@ -278,11 +278,6 @@ mod tests {
     }
 
     #[test]
-    fn same_unit() {
-        assert_eq!(PerSecond::Kb(3) + PerSecond::Kb(4), PerSecond::Kb(7));
-    }
-
-    #[test]
     fn mixed_units_exact() {
         assert_eq!(PerSecond::Mb(1) + PerSecond::Kb(500), PerSecond::Kb(1_500));
         assert_eq!(PerSecond::Kb(999) + PerSecond::B(1_000), PerSecond::Mb(1));

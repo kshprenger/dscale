@@ -24,12 +24,9 @@ use log::{debug, trace};
 
 use crate::{
     CompleteStatus, GLOBAL_POOL, Jiffies, Pid,
-    events::{
-        CompactEvent, Destination, Event, EventQueue, FaultEvent, MessageState, PidEvent,
-        TimedEvent,
-    },
+    events::{CompactEvent, Destination, EventQueue, FaultEvent, PidEvent, TimedEvent},
     message::MessagePtr,
-    network::{Network, NetworkPoll},
+    network::Network,
     random::Seed,
     runners::fault::FaultState,
     services::{self, Services, process_access::CompactEventBatch, setup_services},
@@ -103,33 +100,32 @@ impl RunnerCore {
         true
     }
 
+    #[inline(always)]
     pub fn handle_pid_event(
         &mut self,
         invocation_time: Jiffies,
         pid: Pid,
-        pid_event: PidEvent,
+        mut event: PidEvent,
     ) -> HandleOutcome {
-        match pid_event {
-            PidEvent::Start => {
+        if let PidEvent::Message {
+            source,
+            message,
+            state,
+        } = &mut event
+        {
+            if let Some(delay) =
+                self.network
+                    .advance_message(invocation_time, *source, pid, message, state)
+            {
+                return HandleOutcome::Deferred(event.at(pid, invocation_time + delay));
+            }
+            if self.fault.is_link_broken(pid, *source) {
                 hint::cold_path();
-                HandleOutcome::Ready(pid_event)
+                debug!("Discarded network message, source: P{source}, target: P{pid}");
+                return HandleOutcome::Discarded;
             }
-            PidEvent::Message { source, .. } => {
-                match self.network.poll(invocation_time, pid, pid_event) {
-                    NetworkPoll::Await(timed_event) => HandleOutcome::Deferred(timed_event),
-                    NetworkPoll::Ready(event) => {
-                        if self.fault.is_link_broken(pid, source) {
-                            hint::cold_path();
-                            debug!("Discarded network message, source: P{source}, target: P{pid}");
-                            HandleOutcome::Discarded
-                        } else {
-                            HandleOutcome::Ready(event)
-                        }
-                    }
-                }
-            }
-            PidEvent::Timer { .. } => HandleOutcome::Ready(pid_event),
         }
+        HandleOutcome::Ready(event)
     }
 
     pub fn handle_fault_event(&mut self, event: FaultEvent) {
@@ -158,6 +154,7 @@ impl RunnerCore {
     /// `local` is offered every event first; returning `None` means the caller
     /// took ownership of it (e.g. placed it in a process-local heap). An event
     /// handed back with `Some` is pushed onto the global event queue.
+    #[inline(always)]
     pub fn resolve_events(
         &mut self,
         now: Jiffies,
@@ -172,7 +169,7 @@ impl RunnerCore {
                     message,
                 } => self.resolve_network_event(now, source, destination, message, local),
                 CompactEvent::Timer { id, fire_after } => {
-                    let timed_event = Self::resolve_timer_event(now, source, id, fire_after);
+                    let timed_event = PidEvent::Timer { id }.at(source, now + fire_after);
                     if let Some(timed_event) = local(timed_event) {
                         self.event_queue.push(Reverse(timed_event));
                     }
@@ -185,68 +182,40 @@ impl RunnerCore {
         self.clock.fast_forward(time);
     }
 
+    #[inline(always)]
     fn resolve_network_event(
         &mut self,
         now: Jiffies,
-        source: usize,
+        source: Pid,
         destination: Destination,
         message: MessagePtr,
         local: &mut impl FnMut(TimedEvent) -> Option<TimedEvent>,
     ) {
-        let mut enqueue = |source, target, message, fault: &FaultState| {
-            if fault.is_link_broken(source, target) {
-                hint::cold_path();
-                debug!("Discarded network message, source: P{source}, target: P{target}");
-                return;
-            }
-            match self.network.poll(
-                now,
-                target,
-                PidEvent::Message {
-                    source,
-                    message,
-                    state: MessageState::Init,
-                },
-            ) {
-                NetworkPoll::Await(event) => {
-                    if let Some(event) = local(event) {
-                        self.event_queue.push(Reverse(event));
-                    }
+        let mut enqueue = {
+            #[inline(always)]
+            |target, message| {
+                if self.fault.is_link_broken(source, target) {
+                    hint::cold_path();
+                    debug!("Discarded network message, source: P{source}, target: P{target}");
+                    return;
                 }
-                NetworkPoll::Ready(_) => unsafe { hint::unreachable_unchecked() },
+                let event = self.network.send(now, source, target, message);
+                if let Some(event) = local(event) {
+                    self.event_queue.push(Reverse(event));
+                }
             }
         };
-        match destination {
-            Destination::Single(target) => enqueue(source, target, message, &self.fault),
-            Destination::Set(set) => {
-                set.into_iter().for_each(|target| {
-                    enqueue(source, target, message.clone(), &self.fault);
-                });
-            }
-            Destination::Other => {
-                self.topology
-                    .list_pool(GLOBAL_POOL)
-                    .iter()
-                    .filter(|pid| **pid != source)
-                    .for_each(|target| {
-                        enqueue(source, *target, message.clone(), &self.fault);
-                    });
-            }
-            Destination::Pool(pool) => {
-                self.topology.list_pool(pool).iter().for_each(|target| {
-                    enqueue(source, *target, message.clone(), &self.fault);
-                });
-            }
-        }
-    }
 
-    fn resolve_timer_event(now: Jiffies, pid: usize, id: usize, fire_after: Jiffies) -> TimedEvent {
-        TimedEvent {
-            invocation_time: now + fire_after,
-            event: Event::Pid {
-                pid,
-                event: PidEvent::Timer { id },
-            },
+        let (targets, exclude_source) = match &destination {
+            Destination::Single(target) => return enqueue(*target, message),
+            Destination::Set(set) => (set.as_slice(), false),
+            Destination::Other => (self.topology.list_pool(GLOBAL_POOL), true),
+            Destination::Pool(pool) => (self.topology.list_pool(pool), false),
+        };
+        for &target in targets {
+            if !exclude_source || target != source {
+                enqueue(target, message.clone());
+            }
         }
     }
 

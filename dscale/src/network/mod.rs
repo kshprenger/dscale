@@ -17,17 +17,18 @@
 mod bandwidth;
 mod latency;
 
-use std::hint;
 use std::sync::Arc;
 
 pub use bandwidth::BandwidthConfig;
 pub use bandwidth::PerSecond;
 pub use latency::LatencyDistribution;
+pub(crate) use latency::PreparedLatency;
 
 use crate::GLOBAL_POOL;
 use crate::Jiffies;
+use crate::MessagePtr;
 use crate::Pid;
-use crate::events::Event;
+
 use crate::events::MessageState;
 use crate::events::PidEvent;
 use crate::events::TimedEvent;
@@ -36,11 +37,6 @@ use crate::network::latency::Latency;
 use crate::random::Randomizer;
 use crate::random::Seed;
 use crate::topology::Topology;
-
-pub(crate) enum NetworkPoll {
-    Await(TimedEvent),
-    Ready(PidEvent),
-}
 
 pub(crate) struct Network {
     bandwidth: Bandwidth,
@@ -58,91 +54,55 @@ impl Network {
 }
 
 impl Network {
-    pub(crate) fn poll(
+    #[inline(always)]
+    pub(crate) fn send(
         &mut self,
-        invocation_time: Jiffies,
-        pid: Pid,
-        event: PidEvent,
-    ) -> NetworkPoll {
-        match event {
-            PidEvent::Message {
-                message,
-                state,
-                source,
-            } => match state {
-                MessageState::Init => {
-                    let message_size = message.virtual_size();
-                    let (state, extra_latency) =
-                        match self
-                            .bandwidth
-                            .try_send(message_size, source, invocation_time)
-                        {
-                            None => {
-                                // If message passed send bandwidth constraint
-                                // we can schedule it in AwaitLatency state immediately.
-                                (
-                                    MessageState::AwaitLatency,
-                                    self.latency.random_latency(source, pid),
-                                )
-                            }
-                            Some(extra_bandwidth_latency) => {
-                                (MessageState::AwaitSendBandwidth, extra_bandwidth_latency)
-                            }
-                        };
-                    NetworkPoll::Await(TimedEvent {
-                        invocation_time: invocation_time + extra_latency,
-                        event: Event::Pid {
-                            pid,
-                            event: PidEvent::Message {
-                                source,
-                                message,
-                                state,
-                            },
-                        },
-                    })
-                }
-                MessageState::AwaitSendBandwidth => {
-                    let latency = self.latency.random_latency(source, pid);
-                    NetworkPoll::Await(TimedEvent {
-                        invocation_time: invocation_time + latency,
-                        event: Event::Pid {
-                            pid,
-                            event: PidEvent::Message {
-                                source,
-                                message,
-                                state: MessageState::AwaitLatency,
-                            },
-                        },
-                    })
-                }
-                MessageState::AwaitLatency => {
-                    let message_size = message.virtual_size();
-                    match self.bandwidth.try_recv(message_size, pid, invocation_time) {
-                        None => NetworkPoll::Ready(PidEvent::Message {
-                            message,
-                            state,
-                            source,
-                        }),
-                        Some(additional_latency) => NetworkPoll::Await(TimedEvent {
-                            invocation_time: invocation_time + additional_latency,
-                            event: Event::Pid {
-                                pid,
-                                event: PidEvent::Message {
-                                    source,
-                                    message,
-                                    state: MessageState::AwaitRecvBandwidth,
-                                },
-                            },
-                        }),
-                    }
-                }
-                MessageState::AwaitRecvBandwidth => NetworkPoll::Ready(PidEvent::Message {
-                    message,
-                    state,
-                    source,
-                }),
-            },
-            _ => unsafe { hint::unreachable_unchecked() },
+        now: Jiffies,
+        source: Pid,
+        target: Pid,
+        message: MessagePtr,
+    ) -> TimedEvent {
+        let (state, delay) = match self.bandwidth.try_send(message.virtual_size(), source, now) {
+            None => {
+                // If message passed send bandwidth constraint
+                // we can schedule it in AwaitLatency state immediately.
+                (
+                    MessageState::AwaitLatency,
+                    self.latency.random_latency(source, target),
+                )
+            }
+            Some(delay) => (MessageState::AwaitSendBandwidth, delay),
+        };
+        PidEvent::Message {
+            source,
+            message,
+            state,
         }
+        .at(target, now + delay)
+    }
+
+    #[inline(always)]
+    pub(crate) fn advance_message(
+        &mut self,
+        now: Jiffies,
+        source: Pid,
+        target: Pid,
+        message: &MessagePtr,
+        state: &mut MessageState,
+    ) -> Option<Jiffies> {
+        let (next, delay) = match state {
+            MessageState::AwaitSendBandwidth => (
+                MessageState::AwaitLatency,
+                self.latency.random_latency(source, target),
+            ),
+            MessageState::AwaitLatency => (
+                MessageState::AwaitRecvBandwidth,
+                self.bandwidth
+                    .try_recv(message.virtual_size(), target, now)?,
+            ),
+            MessageState::AwaitRecvBandwidth => return None,
+        };
+        *state = next;
+        Some(delay)
     }
 }

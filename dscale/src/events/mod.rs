@@ -25,7 +25,6 @@ use crate::{Jiffies, MessagePtr, Pid, TimerId};
 
 #[derive(Debug)]
 pub(crate) enum MessageState {
-    Init,
     AwaitSendBandwidth,
     AwaitLatency,
     AwaitRecvBandwidth,
@@ -56,6 +55,15 @@ pub(crate) enum PidEvent {
     Timer {
         id: TimerId,
     },
+}
+
+impl PidEvent {
+    pub(crate) fn at(self, pid: Pid, invocation_time: Jiffies) -> TimedEvent {
+        TimedEvent {
+            invocation_time,
+            event: Event::Pid { pid, event: self },
+        }
+    }
 }
 
 #[derive(Debug)]

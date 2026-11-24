@@ -18,7 +18,10 @@ use std::sync::Arc;
 
 use rustc_hash::FxHashMap;
 
-use crate::{LatencyDistribution, Pid, network::BandwidthConfig};
+use crate::{
+    LatencyDistribution, Pid,
+    network::{BandwidthConfig, PreparedLatency},
+};
 
 #[derive(PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub(crate) struct Pool {
@@ -28,47 +31,46 @@ pub(crate) struct Pool {
 
 pub(crate) type PoolPtr = Arc<Pool>;
 pub(crate) type PoolPairToLatency = FxHashMap<(PoolPtr, PoolPtr), LatencyDistribution>;
-pub(crate) type PoolLatencyMatrix = Vec<Vec<Option<LatencyDistribution>>>;
+pub(crate) type PoolLatencyMatrix = Vec<Option<PreparedLatency>>;
 pub(crate) type PoolToBandwidth = FxHashMap<PoolPtr, BandwidthConfig>;
 pub(crate) type PoolBandwidthTable = Vec<BandwidthConfig>;
 pub(crate) type PoolToProcs = FxHashMap<PoolPtr, Vec<Pid>>;
-pub(crate) type ProcToPool = FxHashMap<Pid, PoolPtr>;
-pub(crate) type PoolNameToPool = FxHashMap<String, PoolPtr>;
+pub(crate) type ProcToPool = Vec<usize>;
 
 /// Implicit pool that contains every process.
 pub const GLOBAL_POOL: &str = "global_pool";
 
 #[derive(Debug)]
 pub(crate) struct Topology {
-    pool_to_procs: PoolToProcs,
+    members_by_name: FxHashMap<String, Vec<Pid>>,
     proc_to_pool: ProcToPool,
-    pool_name_to_pool: PoolNameToPool,
     pool_latency_matrix: PoolLatencyMatrix,
+    num_pools: usize,
     pool_bandwidth: PoolBandwidthTable,
 }
 
 impl Topology {
     pub(crate) fn new_arc(
+        num_procs: usize,
         pool_to_procs: PoolToProcs,
         pool_pair_to_latency: PoolPairToLatency,
         pool_to_bandwidth: PoolToBandwidth,
     ) -> Arc<Self> {
-        let proc_to_pool = pool_to_procs
-            .iter()
-            .filter(|(pool, _)| pool.name != GLOBAL_POOL)
-            .flat_map(|(pool, procs)| procs.iter().map(move |&proc| (proc, pool.clone())))
-            .collect::<ProcToPool>();
-
-        let pool_name_to_pool = pool_to_procs
-            .keys()
-            .map(|pool| (pool.name.clone(), pool.clone()))
-            .collect::<PoolNameToPool>();
+        let mut proc_to_pool = vec![None; num_procs];
+        for (pool, procs) in &pool_to_procs {
+            if pool.name != GLOBAL_POOL {
+                for &pid in procs {
+                    proc_to_pool[pid] = Some(pool.id);
+                }
+            }
+        }
 
         let num_pools = pool_to_procs.len();
-        let mut pool_latency_matrix = vec![vec![None; num_pools]; num_pools];
+        let mut pool_latency_matrix = vec![None; num_pools * num_pools];
         for ((from, to), distr) in pool_pair_to_latency {
-            pool_latency_matrix[from.id][to.id] = Some(distr);
-            pool_latency_matrix[to.id][from.id] = Some(distr);
+            let distr = PreparedLatency::new(distr);
+            pool_latency_matrix[from.id * num_pools + to.id] = Some(distr);
+            pool_latency_matrix[to.id * num_pools + from.id] = Some(distr);
         }
 
         let mut pool_bandwidth = vec![BandwidthConfig::default(); num_pools];
@@ -77,27 +79,40 @@ impl Topology {
         }
 
         Arc::new(Self {
-            pool_to_procs,
-            proc_to_pool,
-            pool_name_to_pool,
+            members_by_name: pool_to_procs
+                .into_iter()
+                .map(|(pool, pids)| (pool.name.clone(), pids))
+                .collect(),
+            proc_to_pool: proc_to_pool
+                .into_iter()
+                .map(|id| id.expect("no pool"))
+                .collect(),
+
             pool_latency_matrix,
+            num_pools,
             pool_bandwidth,
         })
     }
 
-    pub(crate) fn get_distribution(&self, from: Pid, to: Pid) -> LatencyDistribution {
-        let from_pool = self.proc_to_pool.get(&from).expect("no pool").id;
-        let to_pool = self.proc_to_pool.get(&to).expect("no pool").id;
-        self.pool_latency_matrix[from_pool][to_pool].expect("no distr found")
+    fn pool_id(&self, pid: Pid) -> usize {
+        *self.proc_to_pool.get(pid).expect("no pool")
+    }
+
+    #[inline(always)]
+    pub(crate) fn get_distribution(&self, from: Pid, to: Pid) -> &PreparedLatency {
+        let from_pool = self.pool_id(from);
+        let to_pool = self.pool_id(to);
+        self.pool_latency_matrix[from_pool * self.num_pools + to_pool]
+            .as_ref()
+            .expect("no distr found")
     }
 
     pub(crate) fn get_bandwidth(&self, pid: Pid) -> BandwidthConfig {
-        let pool = self.proc_to_pool.get(&pid).expect("no pool").id;
+        let pool = self.pool_id(pid);
         self.pool_bandwidth[pool]
     }
 
     pub(crate) fn list_pool(&self, pool_name: &str) -> &[Pid] {
-        let pool = self.pool_name_to_pool.get(pool_name).expect("no pool");
-        self.pool_to_procs.get(pool).expect("invalid pool name")
+        self.members_by_name.get(pool_name).expect("no pool")
     }
 }

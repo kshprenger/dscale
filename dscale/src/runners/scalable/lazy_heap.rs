@@ -17,19 +17,19 @@
 use std::{collections::BinaryHeap, fmt::Debug, hash::Hash};
 
 use log::trace;
-use rustc_hash::FxHashMap;
+use rustc_hash::FxHashSet;
 
 #[derive(Debug)]
-pub struct LazyRemoveBinHeap<T: Ord + Hash + Eq + Clone> {
+pub struct LazyRemoveBinHeap<T> {
     heap: BinaryHeap<T>,
-    tombstones: FxHashMap<T, ()>,
+    tombstones: FxHashSet<T>,
 }
 
-impl<T: Ord + Hash + Eq + Clone + Debug> LazyRemoveBinHeap<T> {
+impl<T: Ord + Hash + Debug> LazyRemoveBinHeap<T> {
     pub fn new(prealloc_size: usize) -> Self {
         LazyRemoveBinHeap {
             heap: BinaryHeap::with_capacity(prealloc_size.next_power_of_two()),
-            tombstones: FxHashMap::default(),
+            tombstones: FxHashSet::default(),
         }
     }
 
@@ -39,7 +39,11 @@ impl<T: Ord + Hash + Eq + Clone + Debug> LazyRemoveBinHeap<T> {
     }
 
     pub fn remove(&mut self, item: T) {
-        self.tombstones.insert(item, ());
+        if self.heap.peek() == Some(&item) {
+            self.heap.pop();
+        } else {
+            self.tombstones.insert(item);
+        }
         trace!("new lazyheap state after remove:\n{:#?}", self)
     }
 
@@ -53,16 +57,12 @@ impl<T: Ord + Hash + Eq + Clone + Debug> LazyRemoveBinHeap<T> {
     }
 
     fn evict_tombstones(&mut self) {
-        loop {
-            match self.heap.peek() {
-                None => break,
-                Some(top) => match self.tombstones.remove(&top) {
-                    Some(_) => {
-                        self.heap.pop();
-                    }
-                    _ => break,
-                },
-            }
+        while self
+            .heap
+            .peek()
+            .is_some_and(|top| self.tombstones.remove(top))
+        {
+            self.heap.pop();
         }
         trace!("new lazyheap state after eviction:\n{:#?}", self)
     }

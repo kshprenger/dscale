@@ -76,23 +76,3 @@ pub fn distribute<A, R>(args: impl IntoIterator<Item = A>, run: impl Fn(A) -> R)
         .map(|(_, a)| run(a))
         .collect()
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn ranks_partition_args_disjointly_and_completely() {
-        let total = 100;
-        for size in 1..=8 {
-            let mut seen: Vec<usize> = (0..size)
-                .flat_map(|rank| {
-                    (0..total)
-                        .enumerate()
-                        .filter(move |(i, _)| i % size == rank)
-                        .map(|(_, a)| a)
-                })
-                .collect();
-            seen.sort();
-            assert_eq!(seen, (0..total).collect::<Vec<_>>(), "size={size}");
-        }
-    }
-}

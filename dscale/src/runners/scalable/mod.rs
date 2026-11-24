@@ -37,16 +37,102 @@ use crate::{
     unique_id,
 };
 
+struct PidMask {
+    words: Vec<u64>,
+}
+
+impl PidMask {
+    fn new(num_procs: usize) -> Self {
+        Self {
+            words: vec![0; num_procs.div_ceil(64)],
+        }
+    }
+
+    fn insert(&mut self, pid: Pid) {
+        self.words[pid / 64] |= 1 << (pid % 64);
+    }
+
+    fn remove(&mut self, pid: Pid) {
+        self.words[pid / 64] &= !(1 << (pid % 64));
+    }
+}
+
+fn pids_in_word(word: usize, mut bits: u64) -> impl Iterator<Item = Pid> {
+    std::iter::from_fn(move || {
+        if bits == 0 {
+            return None;
+        }
+        let pid = word * 64 + bits.trailing_zeros() as usize;
+        bits &= bits - 1;
+        Some(pid)
+    })
+}
+
+struct LocalQueues {
+    window: Jiffies,
+    heaps: Vec<BinaryHeap<Reverse<PendingEvent>>>,
+    nonempty: PidMask,
+}
+
+impl LocalQueues {
+    fn new(num_procs: usize, window: Jiffies) -> Self {
+        Self {
+            window,
+            heaps: (0..num_procs).map(|_| BinaryHeap::new()).collect(),
+            nonempty: PidMask::new(num_procs),
+        }
+    }
+
+    fn try_push(&mut self, now: Jiffies, timed: TimedEvent) -> Option<TimedEvent> {
+        match timed.event {
+            Event::Pid { pid, event } if timed.invocation_time - now <= self.window => {
+                self.heaps[pid].push(Reverse(PendingEvent {
+                    task_id: (timed.invocation_time, unique_id()),
+                    event,
+                }));
+                self.nonempty.insert(pid);
+                None
+            }
+            _ => Some(timed),
+        }
+    }
+
+    fn pop(&mut self, pid: Pid) -> Option<PendingEvent> {
+        let heap = &mut self.heaps[pid];
+        let Reverse(event) = heap.pop()?;
+        if heap.is_empty() {
+            self.nonempty.remove(pid);
+        }
+        Some(event)
+    }
+
+    fn head_times(&self) -> impl Iterator<Item = Jiffies> {
+        self.nonempty
+            .words
+            .iter()
+            .enumerate()
+            .flat_map(|(word, &bits)| pids_in_word(word, bits))
+            .map(|pid| self[pid].peek().expect("indexed heap is empty").0.task_id.0)
+    }
+}
+
+impl std::ops::Index<Pid> for LocalQueues {
+    type Output = BinaryHeap<Reverse<PendingEvent>>;
+
+    fn index(&self, pid: Pid) -> &Self::Output {
+        &self.heaps[pid]
+    }
+}
+
 pub struct ScalableRunner {
     core: RunnerCore,
     workers: Workers,
-    window_delta: Jiffies,
     on_execution: TaskIndex,
     // Whether a process currently has a task executing in the thread pool.
-    busy: Vec<bool>,
+    busy: PidMask,
     // Per-process heap of events that lie within the window, ordered by invocation time.
     // Events outside the window live in the global queue and are fed here as time advances.
-    local: Vec<BinaryHeap<Reverse<PendingEvent>>>,
+    local: LocalQueues,
     // While suspended (between run calls) no tasks are spawned from local heaps.
     suspended: bool,
 }
@@ -58,10 +144,10 @@ impl ScalableRunner {
         Self {
             core,
             workers,
-            window_delta: safe_window,
+
             on_execution: TaskIndex::new(4 * num_procs),
-            busy: vec![false; num_procs],
-            local: (0..num_procs).map(|_| BinaryHeap::new()).collect(),
+            busy: PidMask::new(num_procs),
+            local: LocalQueues::new(num_procs, safe_window),
             suspended: false,
         }
     }
@@ -70,13 +156,7 @@ impl ScalableRunner {
         if self.core.mark_started() {
             self.workers.start();
             for pid in 0..self.workers.num_procs() {
-                self.route(TimedEvent {
-                    invocation_time: Jiffies(0),
-                    event: Event::Pid {
-                        pid,
-                        event: PidEvent::Start,
-                    },
-                });
+                self.route(PidEvent::Start.at(pid, Jiffies(0)));
             }
         }
     }
@@ -84,29 +164,16 @@ impl ScalableRunner {
     /// Routes a scheduled event to the target process's local heap when it lies
     /// within the current window, or to the global queue otherwise.
     fn route(&mut self, timed_event: TimedEvent) {
-        let TimedEvent {
-            invocation_time,
-            event,
-        } = timed_event;
-        match event {
+        match timed_event.event {
             Event::Fault(event) => {
                 hint::cold_path();
                 // Do not spawn faults.
                 // This also leads to the fact faults will not be counted as steps.
                 self.core.handle_fault_event(event);
             }
-            Event::Pid { pid, event } => {
-                let now = self.core.clock.now();
-                if invocation_time - now <= self.window_delta {
-                    self.local[pid].push(Reverse(PendingEvent {
-                        task_id: (invocation_time, unique_id()),
-                        event,
-                    }));
-                } else {
-                    self.core.event_queue.push(Reverse(TimedEvent {
-                        invocation_time,
-                        event: Event::Pid { pid, event },
-                    }));
+            Event::Pid { .. } => {
+                if let Some(event) = self.local.try_push(self.core.clock.now(), timed_event) {
+                    self.core.event_queue.push(Reverse(event));
                 }
             }
         }
@@ -114,30 +181,27 @@ impl ScalableRunner {
 
     /// Moves events that entered the window from the global queue into local heaps.
     fn feed_local(&mut self) {
+        let now = self.core.clock.now();
         while let Some(next_event) = self.core.event_queue.peek() {
             let t = next_event.0.invocation_time;
-            let now = self.core.clock.now();
-            if t > now && t - now > self.window_delta {
+            if t > now && t - now > self.local.window {
                 break;
             }
 
-            let next_event = unsafe { self.core.event_queue.pop().unwrap_unchecked().0 };
-            self.route(next_event);
+            let Reverse(event) = self.core.event_queue.pop().expect("peeked event is queued");
+            self.route(event);
         }
     }
 
     /// Spawns at most one task for the given process, keeping its events sequential.
     /// Returns whether a task was spawned.
     fn dispatch(&mut self, pid: Pid) -> bool {
-        if self.suspended || self.busy[pid] {
-            return false;
-        }
-        while let Some(Reverse(pending)) = self.local[pid].pop() {
+        while let Some(pending) = self.local.pop(pid) {
             let time = pending.task_id.0;
             match self.core.handle_pid_event(time, pid, pending.event) {
                 HandleOutcome::Ready(event) => {
                     self.on_execution.push(Reverse(pending.task_id));
-                    self.busy[pid] = true;
+                    self.busy.insert(pid);
                     self.workers.spawn_event(pending.task_id, pid, event);
                     return true;
                 }
@@ -149,8 +213,14 @@ impl ScalableRunner {
     }
 
     fn dispatch_all(&mut self) {
-        for pid in 0..self.workers.num_procs() {
-            self.dispatch(pid);
+        if self.suspended {
+            return;
+        }
+        for word in 0..self.busy.words.len() {
+            let ready = self.local.nonempty.words[word] & !self.busy.words[word];
+            for pid in pids_in_word(word, ready) {
+                self.dispatch(pid);
+            }
         }
     }
 }
@@ -226,30 +296,12 @@ impl ScalableRunner {
         let source = task_result.pid;
         let now = task_result.invocation_time;
         let now_clock = self.core.clock.now();
-        let window = self.window_delta;
-        let local = &mut self.local;
         self.core
             .resolve_events(now, source, task_result.events, &mut |timed| {
-                let TimedEvent {
-                    invocation_time,
-                    event,
-                } = timed;
-                match event {
-                    Event::Pid { pid, event } if invocation_time - now_clock <= window => {
-                        local[pid].push(Reverse(PendingEvent {
-                            task_id: (invocation_time, unique_id()),
-                            event,
-                        }));
-                        None
-                    }
-                    event => Some(TimedEvent {
-                        invocation_time,
-                        event,
-                    }),
-                }
+                self.local.try_push(now_clock, timed)
             });
         self.on_execution.remove(Reverse(task_result.id));
-        self.busy[source] = false;
+        self.busy.remove(source);
     }
 
     fn try_advance(&mut self) {
@@ -260,24 +312,25 @@ impl ScalableRunner {
 
     fn try_move_window(&mut self) {
         let now = self.core.clock.now();
-        let next_task = self.on_execution.peek().map(|top| top.0.0);
-        let next_local = self
-            .local
-            .iter()
-            .filter_map(|heap| heap.peek())
-            .map(|pending| pending.0.task_id.0)
-            .min();
-        let next_global = self
+        let in_flight = self.on_execution.peek().map(|Reverse((time, _))| *time);
+        let global = self
             .core
             .event_queue
             .peek()
-            .map(|event| event.0.invocation_time);
-        let next = [next_task, next_local, next_global]
-            .into_iter()
-            .flatten()
-            .min();
+            .map(|Reverse(e)| e.invocation_time);
+        let local = self.local.head_times();
 
-        if let Some(next) = next.filter(|&next| next > now) {
+        let mut next = None;
+        for time in in_flight.into_iter().chain(global).chain(local) {
+            if time <= now {
+                return;
+            }
+            if next.is_none_or(|earliest| time < earliest) {
+                next = Some(time);
+            }
+        }
+
+        if let Some(next) = next {
             self.core.advance_time(next);
         }
     }
@@ -286,7 +339,7 @@ impl ScalableRunner {
         // Suspend dispatching but keep ingesting so in-flight events are not lost
         // and can be resumed by the next run call.
         self.suspended = true;
-        while self.busy.iter().any(|&busy| busy) {
+        while !self.on_execution.is_empty() {
             match self.workers.next_result() {
                 Ok(result) => self.ingest(result),
                 Err(_) => unreachable!("unexpected worker disconnection"),

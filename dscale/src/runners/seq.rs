@@ -125,8 +125,7 @@ impl SeqRunner {
 
     fn execute(&mut self, pid: Pid, event: PidEvent) {
         let now = self.core.clock.now();
-        process_access::prepare(pid, now);
-        match event {
+        let events = process_access::run_callback(pid, now, || match event {
             PidEvent::Start => {
                 hint::cold_path();
                 self.procs[pid].on_start();
@@ -139,11 +138,8 @@ impl SeqRunner {
             PidEvent::Timer { id } => {
                 self.procs[pid].on_timer(id);
             }
-        }
-        self.core
-            .resolve_events(now, pid, process_access::take_events(), &mut |event| {
-                Some(event)
-            });
+        });
+        self.core.resolve_events(now, pid, events, &mut Some);
     }
 }
 
