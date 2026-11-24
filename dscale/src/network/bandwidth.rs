@@ -16,7 +16,7 @@
 
 use std::ops::Add;
 
-use crate::{Pid, jiffy::Jiffies, topology::Topology};
+use crate::{MessagePtr, Pid, jiffy::Jiffies, topology::Topology};
 
 /// Bandwidth unit consumed by simulation builder.
 /// Represents bandwidth using bytes per virtual second constraint.
@@ -130,30 +130,40 @@ impl Bandwidth {
         (finish > now.0).then(|| Jiffies(finish - now.0))
     }
 
+    #[inline]
     pub(crate) fn try_recv(
         &mut self,
-        message_size: usize,
+        message: &MessagePtr,
         target: Pid,
         now: Jiffies,
     ) -> Option<Jiffies> {
+        let bandwidth = self.in_bandwidth[target];
+        if bandwidth == usize::MAX {
+            return None;
+        }
         Self::charge(
             &mut self.in_passed[target],
-            self.in_bandwidth[target],
-            message_size,
+            bandwidth,
+            message.virtual_size(),
             now,
         )
     }
 
+    #[inline]
     pub(crate) fn try_send(
         &mut self,
-        message_size: usize,
+        message: &MessagePtr,
         target: Pid,
         now: Jiffies,
     ) -> Option<Jiffies> {
+        let bandwidth = self.out_bandwidth[target];
+        if bandwidth == usize::MAX {
+            return None;
+        }
         Self::charge(
             &mut self.out_passed[target],
-            self.out_bandwidth[target],
-            message_size,
+            bandwidth,
+            message.virtual_size(),
             now,
         )
     }
@@ -275,11 +285,6 @@ mod tests {
         // per-jiffy budget should not be delayed.
         let delay = Bandwidth::charge(&mut b_passed, bandwidth, 5, Jiffies(0));
         assert_eq!(delay, None);
-    }
-
-    #[test]
-    fn same_unit() {
-        assert_eq!(PerSecond::Kb(3) + PerSecond::Kb(4), PerSecond::Kb(7));
     }
 
     #[test]

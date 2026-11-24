@@ -37,9 +37,76 @@ impl Latency {
         }
     }
 
+    #[inline(always)]
     pub(crate) fn random_latency(&mut self, source: Pid, target: Pid) -> Jiffies {
         let distribution = self.topology.get_distribution(source, target);
         self.randomizer.random_jiffies(distribution)
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum PreparedLatency {
+    Uniform(Uniform<usize>),
+    Bernoulli {
+        trial: Bernoulli,
+        value: Jiffies,
+    },
+    Normal {
+        distribution: Normal<f64>,
+        low: Jiffies,
+        high: Jiffies,
+    },
+    Constant(Jiffies),
+}
+
+impl PreparedLatency {
+    pub(crate) fn new(distribution: LatencyDistribution) -> Self {
+        match distribution {
+            LatencyDistribution::Uniform { low, high } => {
+                Self::Uniform(Uniform::new_inclusive(low.0, high.0).expect("valid uniform bounds"))
+            }
+            LatencyDistribution::Bernoulli { p, value } => Self::Bernoulli {
+                trial: Bernoulli::new(p).expect("Bernoulli probability must be in 0.0..=1.0"),
+                value,
+            },
+            LatencyDistribution::Normal {
+                mean,
+                std_dev,
+                low,
+                high,
+            } => Self::Normal {
+                distribution: Normal::new(mean.0 as f64, std_dev.0 as f64)
+                    .expect("standard deviation must be positive"),
+                low,
+                high,
+            },
+            LatencyDistribution::Constant { value } => Self::Constant(value),
+        }
+    }
+}
+
+impl Distribution<Jiffies> for PreparedLatency {
+    #[inline(always)]
+    fn sample<R: Rng + ?Sized>(&self, rng: &mut R) -> Jiffies {
+        match self {
+            Self::Uniform(distribution) => Jiffies(distribution.sample(rng)),
+            Self::Bernoulli { trial, value } => {
+                if trial.sample(rng) {
+                    *value
+                } else {
+                    Jiffies(0)
+                }
+            }
+            Self::Normal {
+                distribution,
+                low,
+                high,
+            } => {
+                let sampled = distribution.sample(rng).round() as usize;
+                Jiffies(sampled.clamp(low.0, high.0))
+            }
+            Self::Constant(value) => *value,
+        }
     }
 }
 
@@ -74,33 +141,8 @@ impl LatencyDistribution {
 }
 
 impl Distribution<Jiffies> for LatencyDistribution {
+    #[inline]
     fn sample<R: Rng + ?Sized>(&self, rng: &mut R) -> Jiffies {
-        match *self {
-            Self::Uniform { low, high } => {
-                let dist = Uniform::new_inclusive(low.0, high.0).expect("valid uniform bounds");
-                Jiffies(dist.sample(rng))
-            }
-
-            Self::Bernoulli { p, value } => {
-                let trial = Bernoulli::new(p).expect("Bernoulli probability must be in 0.0..=1.0");
-
-                if trial.sample(rng) { value } else { Jiffies(0) }
-            }
-
-            Self::Normal {
-                mean,
-                std_dev,
-                low,
-                high,
-            } => {
-                let dist = Normal::new(mean.0 as f64, std_dev.0 as f64)
-                    .expect("standard deviation must be positive");
-
-                let sampled = dist.sample(rng).round() as usize;
-                Jiffies(sampled.clamp(low.0, high.0))
-            }
-
-            Self::Constant { value } => value,
-        }
+        PreparedLatency::new(*self).sample(rng)
     }
 }

@@ -120,20 +120,21 @@ impl ProcessAccess {
             .expect("coordinator disconnected");
     }
 
-    fn take_events(&mut self) -> CompactEventBatch {
-        mem::take(&mut self.scheduled_events)
-    }
-
     fn pid(&self) -> Pid {
         self.pid
     }
 }
 
-pub(crate) fn prepare(pid: Pid, now: Jiffies) {
-    with_process_access(|access| {
-        access.pid = pid;
-        access.now = now;
-    });
+pub(crate) fn run_callback(pid: Pid, now: Jiffies, callback: impl FnOnce()) -> CompactEventBatch {
+    PROCESS_ACCESS.with(|cell| {
+        {
+            let mut access = cell.borrow_mut();
+            access.pid = pid;
+            access.now = now;
+        }
+        callback();
+        mem::take(&mut cell.borrow_mut().scheduled_events)
+    })
 }
 
 pub(crate) fn prepare_pid(pid: Pid) {
@@ -150,10 +151,6 @@ pub(crate) fn prepare_task(task_id: TaskId, pid: Pid) {
 
 pub(crate) fn notify_coordinator() {
     with_process_access(|access| access.notify_coordinator());
-}
-
-pub(crate) fn take_events() -> CompactEventBatch {
-    with_process_access(|access| access.take_events())
 }
 
 /// Schedules a timer for the current process, firing after the given delay.

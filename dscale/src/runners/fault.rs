@@ -19,7 +19,11 @@ use rustc_hash::FxHashSet;
 use crate::Pid;
 
 fn canonical(pid1: Pid, pid2: Pid) -> (Pid, Pid) {
-    if pid1 <= pid2 { (pid1, pid2) } else { (pid2, pid1) }
+    if pid1 <= pid2 {
+        (pid1, pid2)
+    } else {
+        (pid2, pid1)
+    }
 }
 
 #[derive(Default)]
@@ -49,6 +53,7 @@ impl FaultState {
         self.broken_pairs.remove(&canonical(pid1, pid2));
     }
 
+    #[inline(always)]
     pub(crate) fn is_link_broken(&self, pid1: Pid, pid2: Pid) -> bool {
         self.isolated.contains(&pid1)
             || self.isolated.contains(&pid2)

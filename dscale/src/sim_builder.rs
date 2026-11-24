@@ -302,6 +302,7 @@ impl SimulationBuilder {
         }
 
         let topology = Topology::new_arc(
+            self.handles.len(),
             self.pools,
             self.pool_pair_to_latency,
             self.pool_to_bandwidth,
